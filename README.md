@@ -62,6 +62,7 @@ Loon **同一个响应只执行第一条命中的 Response Script**。请把本�
 | `Loon_TrafficStats.plugin` | Loon 插件配置，声明 4 条触发规则 |
 | `CHANGELOG.md` | 变更记录，含版本差异与测试情况 |
 | `CHANGELOG.html` | 变更记录的可视化版本 |
+| `MIGRATION.md` | 迁移与重装指南，装过旧版本的请先读这个 |
 
 ## 关于脚本托管
 
