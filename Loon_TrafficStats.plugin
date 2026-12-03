@@ -15,16 +15,16 @@ stat_local = switch,true,tag=本机分域名统计,desc=只对明文 HTTP 与 [M
 [Script]
 # ① 本机 HTTP 分域名统计。Loon 同一响应只执行「第一条命中的 Response Script」，
 #    请把本插件排在去广告 / 改写类插件之后，否则会抢掉它们的脚本。
-response if ${url} ~= /^https?:\/\//i then script("https://raw.githubusercontent.com/liaohongzhi9-hub/-/main/traffic.js") with enable=${stat_local}, tag="流量统计·本机", timeout=5
+response if ${url} ~= /^https?:\/\//i then script("https://raw.githubusercontent.com/liaohongzhi9-hub/loon-traffic-stats/main/traffic.js") with enable=${stat_local}, tag="流量统计·本机", timeout=5
 
 # ② 机场订阅轮询（记录趋势 + 预警）
-cron ${sub_cron} then script("https://raw.githubusercontent.com/liaohongzhi9-hub/-/main/traffic.js", {${sub_url}, ${sub_alert}}) with enable=${sub_enabled}, tag="流量统计·订阅", timeout=60
+cron ${sub_cron} then script("https://raw.githubusercontent.com/liaohongzhi9-hub/loon-traffic-stats/main/traffic.js", {${sub_url}, ${sub_alert}}) with enable=${sub_enabled}, tag="流量统计·订阅", timeout=60
 
 # ③ 面板页面（Safari 打开 http://loon.traffic.stats）
-request if ${url} ~= /^https?:\/\/(?:loon\.traffic\.stats|example\.com\/loon-traffic)\/?/i then script("https://raw.githubusercontent.com/liaohongzhi9-hub/-/main/traffic.js", {${sub_url}, ${sub_alert}}) with tag="流量统计·面板", timeout=30
+request if ${url} ~= /^https?:\/\/(?:loon\.traffic\.stats|example\.com\/loon-traffic)\/?/i then script("https://raw.githubusercontent.com/liaohongzhi9-hub/loon-traffic-stats/main/traffic.js", {${sub_url}, ${sub_alert}}) with tag="流量统计·面板", timeout=30
 
 # ④ 手动刷新（在 Loon 的脚本页手动运行，结果以弹窗显示）
-generic then script("https://raw.githubusercontent.com/liaohongzhi9-hub/-/main/traffic.js", {${sub_url}, ${sub_alert}}) with tag="流量统计·立即刷新", img_url="arrow.clockwise.system", timeout=60
+generic then script("https://raw.githubusercontent.com/liaohongzhi9-hub/loon-traffic-stats/main/traffic.js", {${sub_url}, ${sub_alert}}) with tag="流量统计·立即刷新", img_url="arrow.clockwise.system", timeout=60
 
 [Mitm]
 # 想统计哪些 HTTPS 域名，就在下一行填哪些（需先在 Loon 里安装并信任证书）。
