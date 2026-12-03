@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loon 流量统计 · 变更记录</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#16181d; --sub:#606a7b; --faint:#8b94a3;
+    --line:#e8ebf0; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --add:#0f8a4d; --add-bg:#eafaf1;
+    --fix:#c2410c; --fix-bg:#fff2e8;
+    --test:#2563eb; --test-bg:#eef4ff;
+    --compat:#6b7280; --compat-bg:#f1f3f6;
+    --accent:#2563eb; --accent-bg:#eef3ff;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    padding:44px 20px 72px;
+  }
+  .wrap{max-width:820px;margin:0 auto}
+
+  header{margin-bottom:36px}
+  .eyebrow{
+    font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--faint);font-weight:600;margin-bottom:10px
+  }
+  h1{font-size:30px;margin:0 0 10px;letter-spacing:-.6px;font-weight:700}
+  .lede{color:var(--sub);margin:0;font-size:15px;max-width:600px}
+  .meta{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+  .chip{
+    font-size:12.5px;padding:4px 11px;border-radius:99px;
+    background:var(--card);border:1px solid var(--line);color:var(--sub)
+  }
+  .chip b{color:var(--ink);font-weight:600}
+
+  /* 版本块 */
+  .ver{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:0;overflow:hidden;margin-bottom:20px;
+    box-shadow:0 1px 2px rgba(16,24,40,.04)
+  }
+  .ver-head{
+    padding:22px 26px 18px;border-bottom:1px solid var(--line);
+    display:flex;align-items:baseline;gap:12px;flex-wrap:wrap
+  }
+  .ver-head h2{margin:0;font-size:21px;letter-spacing:-.3px;font-weight:700}
+  .ver-head .date{color:var(--faint);font-size:13.5px;font-family:var(--mono)}
+  .badge-new{
+    font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:5px;
+    background:var(--accent);color:#fff;letter-spacing:.03em
+  }
+  .ver-body{padding:8px 26px 22px}
+
+  /* 分组 */
+  .grp{margin-top:20px}
+  .grp:first-child{margin-top:10px}
+  .grp-title{
+    display:flex;align-items:center;gap:8px;
+    font-size:13px;font-weight:700;letter-spacing:.02em;margin-bottom:9px
+  }
+  .tag{
+    font-size:11.5px;font-weight:700;padding:1.5px 8px;border-radius:5px;letter-spacing:.02em
+  }
+  .tag.add{background:var(--add-bg);color:var(--add)}
+  .tag.fix{background:var(--fix-bg);color:var(--fix)}
+  .tag.test{background:var(--test-bg);color:var(--test)}
+  .tag.compat{background:var(--compat-bg);color:var(--compat)}
+
+  ul.list{margin:0;padding-left:0;list-style:none}
+  ul.list li{
+    position:relative;padding:5px 0 5px 17px;color:var(--sub);font-size:14.5px
+  }
+  ul.list li::before{
+    content:"";position:absolute;left:3px;top:15px;
+    width:5px;height:5px;border-radius:50%;background:#cfd6e0
+  }
+  ul.list li b,ul.list li strong{color:var(--ink);font-weight:600}
+  ul.list li code{
+    font-family:var(--mono);font-size:12.5px;
+    background:#f4f6f9;padding:1px 5px;border-radius:4px;color:#334155
+  }
+
+  /* 起因框 */
+  .why{
+    background:#fbfcfd;border-left:3px solid var(--accent);
+    padding:12px 16px;border-radius:0 8px 8px 0;
+    color:var(--sub);font-size:14px;margin:14px 0 4px
+  }
+  .why b{color:var(--ink)}
+
+  /* 嵌套子列表 */
+  ul.sub{margin:4px 0 2px;padding-left:16px;list-style:none}
+  ul.sub li{position:relative;padding:2px 0 2px 14px;font-size:13.8px}
+  ul.sub li::before{
+    content:"–";position:absolute;left:0;color:#c8cfda
+  }
+
+  /* 分发变更 */
+  .sec-title{
+    font-size:16px;font-weight:700;margin:38px 0 14px;
+    padding-top:26px;border-top:1px solid var(--line);letter-spacing:-.2px
+  }
+  .sub-card{
+    background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:16px 20px;margin-bottom:10px
+  }
+  .sub-card h3{
+    margin:0 0 7px;font-size:14px;font-weight:700;
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap
+  }
+  .sub-card .d{color:var(--faint);font-size:12.5px;font-family:var(--mono);font-weight:400}
+  .sub-card p{margin:0;color:var(--sub);font-size:14px}
+  .sub-card p+p{margin-top:6px}
+
+  footer{
+    margin-top:36px;padding-top:18px;border-top:1px solid var(--line);
+    color:var(--faint);font-size:12.5px;display:flex;justify-content:space-between;
+    flex-wrap:wrap;gap:8px
+  }
+  footer code{font-family:var(--mono);font-size:12px}
+
+  @media(max-width:560px){
+    body{padding:28px 14px 52px}
+    h1{font-size:24px}
+    .ver-head{padding:18px 18px 15px}
+    .ver-body{padding:6px 18px 18px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Changelog</div>
+    <h1>Loon 流量统计 · 变更记录</h1>
+    <p class="lede">给 Loon 补上机场套餐用量趋势、用量预警与本机分域名统计。数据只存本机，不上传第三方。</p>
+    <div class="meta">
+      <span class="chip">当前版本 <b>v1.1.0</b></span>
+      <span class="chip">更新于 <b>2026-12-03</b></span>
+      <span class="chip">回归用例 <b>48 / 48 通过</b></span>
+    </div>
+  </header>
+
+  <!-- ============ v1.1.0 ============ -->
+  <section class="ver">
+    <div class="ver-head">
+      <h2>v1.1.0</h2>
+      <span class="date">2026-12-03</span>
+      <span class="badge-new">本次升级</span>
+    </div>
+    <div class="ver-body">
+
+      <div class="why">
+        <b>起因：</b>真机实测中订阅统计报「响应中没有 subscription-userinfo（机场未适配）」，但无法判断究竟是机场没提供、URL 格式不对，还是 User-Agent 不被识别。本次升级让脚本在拿不到流量头时不再直接失败，并把判断依据暴露出来。
+      </div>
+
+      <div class="grp">
+        <div class="grp-title"><span class="tag add">新增</span></div>
+        <ul class="list">
+          <li><b>订阅请求 UA 重试链</b> —— 首次用 Loon 默认 UA，若响应中没有流量信息，自动以 <code>Clash/1.18.0</code> 重试一次。部分机场按 UA 决定是否附带 <code>subscription-userinfo</code>，任一命中即停止。</li>
+          <li><b>订阅正文兜底解析</b> <code>parseBodyUserInfo()</code> —— 响应头缺失时，从订阅正文中提取 <code>upload=… download=… total=… expire=…</code>（Clash 系订阅常把这段写在注释行）。正文超过 200 KB 时截断，避免异常输入拖慢解析。</li>
+          <li><b>拉取失败诊断</b> —— 失败时记录每次尝试的 UA、HTTP 状态码、响应头名称清单、正文前 160 字，面板新增「诊断信息」区块展示。</li>
+          <li><b>数据来源标记</b> —— 写入 <code>src</code> 字段（<code>header</code> / <code>body</code>），面板在数据来自正文兜底时标注「数据取自订阅正文（响应头未提供）」。</li>
+          <li><b>面板新增独立状态</b> —— 「已填写订阅链接，但还没有成功拉到流量数据」，与「未启用订阅统计」区分显示。</li>
+        </ul>
+      </div>
+
+      <div class="grp">
+        <div class="grp-title"><span class="tag fix">修复</span></div>
+        <ul class="list">
+          <li><b>错误原因丢失</b> —— 此前 HTTP 503、网络超时等具体错误被统一替换成「机场未适配」，掩盖了真实原因。现在如实输出 <code>HTTP 503</code>、<code>timeout</code>，并在重试过多种 UA 时附带尝试次数。</li>
+          <li><b>状态误判</b> —— 已填写订阅链接但拉取失败时，面板错误显示「未启用订阅统计」，容易让人以为没配置。已拆分为两个独立分支。</li>
+        </ul>
+      </div>
+
+      <div class="grp">
+        <div class="grp-title"><span class="tag test">测试</span></div>
+        <ul class="list">
+          <li>用例从 37 项增至 <b>48 项，全部通过</b>。</li>
+          <li>新增 [G] 组：正文兜底解析、全失败写诊断、UA 重试命中、面板状态与诊断渲染。</li>
+          <li><b>修正两处测试自身的缺陷</b>（不是产品问题）：
+            <ul class="sub">
+              <li>[F] 组仍在断言 <code>__SCRIPT_URL__</code> 占位符存在 4 处，但该占位符早已替换为真实地址，断言永久失效。改为校验「4 处 <code>script()</code> 指向同一个 HTTPS 脚本地址」。</li>
+              <li><code>tick</code> 等待 10 ms 不足以跑完 UA 重试的两次异步链，导致 <code>done</code> 未被填充、<code>fail</code> 计数偏少。提到 60 ms。</li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+
+      <div class="grp">
+        <div class="grp-title"><span class="tag compat">兼容性</span></div>
+        <ul class="list">
+          <li>存储结构向后兼容：<code>sub.diag</code> 与 <code>last.src</code> 为新增可选字段，旧数据缺这两个字段时按 <code>header</code> 处理，无需迁移。</li>
+          <li>已有采样点、预警等级、本机统计均不受影响。</li>
+        </ul>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ v1.0.0 ============ -->
+  <section class="ver">
+    <div class="ver-head">
+      <h2>v1.0.0</h2>
+      <span class="date">2026-12-03</span>
+    </div>
+    <div class="ver-body">
+      <div class="grp">
+        <div class="grp-title"><span class="tag add">首个可用版本</span></div>
+        <ul class="list">
+          <li><code>traffic.js</code> 单文件承担三种角色，由 Loon 的触发方式自动分派：
+            <ul class="sub">
+              <li><code>http-response</code>：按 <code>Content-Length</code> 统计本机分域名流量</li>
+              <li><code>cron</code> / <code>generic</code>：拉取机场订阅，记录趋势并做阈值预警</li>
+              <li><code>http-request</code>：访问 <code>http://loon.traffic.stats/</code> 时直接渲染面板</li>
+            </ul>
+          </li>
+          <li><code>Loon_TrafficStats.plugin</code>：4 条触发规则 + 5 个可配参数</li>
+          <li><b>用量预警</b>：50% / 80% / 95% / 100% 各推送一次，用量回落（套餐重置）时同步下调计数</li>
+          <li><b>趋势图</b>：14 天柱状图，蓝色为已结束日期、橙色为当天</li>
+          <li><b>数据保留</b>：日汇总 31 天，域名明细 2 天，订阅采样点 2000 个</li>
+        </ul>
+      </div>
+
+      <div class="grp">
+        <div class="grp-title"><span class="tag compat">已知限制</span></div>
+        <ul class="list">
+          <li>Loon 官方 Script API 没有流量字节 / 会话流量接口，本机统计只能靠 <code>Content-Length</code> 估算</li>
+          <li>仅覆盖明文 HTTP 与已 MitM 解密的 HTTPS 域名</li>
+          <li>流式响应（chunked）无长度头，只计请求数不计流量</li>
+          <li>机场用量以 <code>subscription-userinfo</code> 为准，未适配该头的机场无法统计</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 分发方式 ============ -->
+  <h2 class="sec-title">分发方式变更</h2>
+
+  <div class="sub-card">
+    <h3>脚本源统一为 GitHub raw <span class="d">2026-12-03</span></h3>
+    <p>脚本与插件统一托管于 <b>GitHub raw</b>。此前使用过的第三方静态托管镜像已停用，仓库不再依赖任何外部发布服务。</p>
+    <p>曾短暂在插件中加入 <code>[Rule] DOMAIN,raw.githubusercontent.com,PROXY</code>，随后<b>移除</b>。原因：<code>PROXY</code> 不是 Loon 内建策略名（Loon 仅有 <code>DIRECT</code>、<code>REJECT</code> 为保留策略），它是机场模板的命名惯例。若配置中无同名策略组，该规则会成为悬空引用，官方 FAQ 明确要求「引用策略组时确认该组实际存在」。改由机场配置自带的 GitHub 代理规则兜底。</p>
+    <p>插件因此不含任何策略组假设，换机场、换配置都不会受影响。</p>
+  </div>
+
+  <div class="sub-card">
+    <h3>仓库建立 <span class="d">2026-12-03</span></h3>
+    <p>源码推送至 <code>liaohongzhi9-hub/-</code> 的 <code>main</code> 分支，推送后逐文件校验 sha256，与本地完全一致。</p>
+  </div>
+
+  <footer>
+    <span>刘亦菲的老公</span>
+    <span>变更记录 v1.1.0 · 2026-12-03</span>
+  </footer>
+
+</div>
+</body>
+</html>

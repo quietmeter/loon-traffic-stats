@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loon 流量统计 · 脚本托管</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#ffffff; --ink:#1a1d23; --sub:#5c6472;
+    --line:#e6e9ef; --accent:#2f6df6; --accent-soft:#eef3ff;
+    --ok:#128a4b; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    padding:40px 20px 64px;
+  }
+  .wrap{max-width:760px;margin:0 auto}
+  header{margin-bottom:28px}
+  h1{font-size:26px;margin:0 0 8px;letter-spacing:-.3px}
+  .lede{color:var(--sub);margin:0;font-size:14.5px}
+  .badge{
+    display:inline-block;font-size:12px;padding:3px 9px;border-radius:99px;
+    background:var(--accent-soft);color:var(--accent);font-weight:600;
+    vertical-align:middle;margin-left:8px;transform:translateY(-2px)
+  }
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:20px 22px;margin-bottom:16px;
+  }
+  .card h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  .card h2 .n{
+    width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;
+    font-size:12px;display:grid;place-items:center;flex:0 0 auto;font-weight:600
+  }
+  .hint{color:var(--sub);font-size:13px;margin:0 0 14px}
+  .urlbox{
+    display:flex;gap:8px;align-items:stretch;
+    background:#fbfcfe;border:1px solid var(--line);border-radius:9px;padding:4px 4px 4px 12px;
+  }
+  .urlbox code{
+    flex:1;font-family:var(--mono);font-size:13px;padding:8px 0;
+    overflow-x:auto;white-space:nowrap;color:var(--ink);
+  }
+  button{
+    border:0;border-radius:7px;background:var(--accent);color:#fff;
+    font-size:13px;font-weight:600;padding:0 14px;cursor:pointer;white-space:nowrap;
+    font-family:inherit;transition:opacity .15s;
+  }
+  button:hover{opacity:.86}
+  button.done{background:var(--ok)}
+  pre{
+    background:#fbfcfe;border:1px solid var(--line);border-radius:9px;
+    padding:14px 16px;overflow-x:auto;font-family:var(--mono);
+    font-size:12.5px;line-height:1.7;margin:0;color:var(--ink);
+  }
+  ol{margin:0;padding-left:20px;color:var(--sub);font-size:14px}
+  ol li{margin-bottom:7px}
+  ol li strong{color:var(--ink);font-weight:600}
+  footer{
+    margin-top:28px;padding-top:16px;border-top:1px solid var(--line);
+    color:var(--sub);font-size:12.5px;display:flex;justify-content:space-between;
+    flex-wrap:wrap;gap:8px
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);display:inline-block;margin-right:6px}
+  @media(max-width:520px){
+    body{padding:24px 14px 48px}
+    h1{font-size:22px}
+    .urlbox{flex-direction:column;padding:10px}
+    .urlbox code{white-space:normal;word-break:break-all;padding:0}
+    button{padding:9px 0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Loon 流量统计<span class="badge">v1.0.0</span></h1>
+    <p class="lede">给 Loon 补上流量统计：机场套餐用量趋势 + 用量预警 + 本机分域名统计。数据只存在你手机的 Loon 本地存储里。</p>
+  </header>
+
+  <div class="card">
+    <h2><span class="n">1</span>脚本地址</h2>
+    <p class="hint">插件里 4 处 <code>script()</code> 引用的就是它，托管在 GitHub raw。国内直连可能失败，请确认你的 Loon 配置里 <code>raw.githubusercontent.com</code> 走的是代理策略。本站同路径下有一份镜像，拉不到时可临时切回。</p>
+    <div class="urlbox">
+      <code id="script-url">loading…</code>
+      <button data-copy="script-url">复制</button>
+    </div>
+    <p class="hint" style="margin:12px 0 6px">镜像地址（同域备份，GitHub 拉不到时可临时切回）：</p>
+    <div class="urlbox">
+      <code id="mirror-url">loading…</code>
+      <button data-copy="mirror-url">复制</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">2</span>插件文件</h2>
+    <p class="hint">下载后用 Loon 打开，或在 Loon 里「配置 → 插件 → 添加」粘贴下面地址。</p>
+    <div class="urlbox">
+      <code id="plugin-url">loading…</code>
+      <button data-copy="plugin-url">复制</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">3</span>手动安装</h2>
+    <p class="hint">如果上面两步都走不通，在 Loon 的配置里直接粘贴这段：</p>
+<pre>[Remote Script]
+http://loon.traffic.stats/ = script-path=<span id="inline-url">loading…</span>, requires-body=false, max-size=-1, timeout=5</pre>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">!</span>排序很重要</h2>
+    <ol>
+      <li>Loon <strong>同一个响应只执行第一条命中的 Response Script</strong>。请把本插件排在去广告 / 改写类插件<strong>之后</strong>，否则会抢掉它们的脚本。</li>
+      <li>「本机分域名统计」只对<strong>明文 HTTP</strong> 和 <strong>[Mitm] 里列出的域名</strong>生效，HTTPS 需要先在 Loon 里装好并信任证书。</li>
+      <li>不建议在 <code>[Mitm]</code> 里填 <code>*</code>：全量解密会让启用证书固定的 App 断网，也明显更耗电。</li>
+      <li>面板地址是 <code>http://loon.traffic.stats/</code>，用 Safari 打开即可（这个域名不需要真实存在，由插件拦截）。</li>
+    </ol>
+  </div>
+
+  <footer>
+    <span><span class="dot"></span>脚本托管正常</span>
+    <span>刘亦菲的老公</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var GH_BASE = 'https://raw.githubusercontent.com/liaohongzhi9-hub/-/main/';
+  var base = location.origin + location.pathname.replace(/[^\/]*$/, '');
+  var scriptUrl = GH_BASE + 'traffic.js';
+  var mirrorUrl = base + 'traffic.js';
+  var pluginUrl = base + 'Loon_TrafficStats.plugin';
+
+  document.getElementById('script-url').textContent = scriptUrl;
+  document.getElementById('mirror-url').textContent = mirrorUrl;
+  document.getElementById('plugin-url').textContent = pluginUrl;
+  document.getElementById('inline-url').textContent = scriptUrl;
+
+  document.querySelectorAll('button[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = document.getElementById(btn.dataset.copy).textContent;
+      var done = function () {
+        var old = btn.textContent;
+        btn.textContent = '已复制';
+        btn.classList.add('done');
+        setTimeout(function () {
+          btn.textContent = old;
+          btn.classList.remove('done');
+        }, 1400);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else { fallback(); }
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
