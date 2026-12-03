@@ -614,6 +614,49 @@
     return h.join('');
   }
 
+  /* ---------------- 角色 3.5：JSON 输出（供 Scriptable 小组件取数） ---------------- */
+
+  function buildJson(d, now) {
+    var s = summarize(d, now);
+    var ls = localStats(d, now);
+    var out = { ok: true, version: '1.1.0', updatedAt: now };
+
+    out.sub = s.configured ? {
+      configured: true,
+      upload: s.last.upload,
+      download: s.last.download,
+      used: s.used,
+      total: s.total,
+      remain: s.remain,
+      pct: s.pct,
+      expire: s.expire,
+      expireLeftDays: s.expireLeftDays,
+      avg7: s.avg7,
+      emptyAt: s.emptyAt,
+      paceOK: s.paceOK,
+      level: s.level,
+      src: s.last.src || 'header',
+      lastAt: s.last.t
+    } : { configured: false };
+
+    out.local = {
+      day: dayKey(now),
+      up: ls.today.up,
+      down: ls.today.down,
+      req: ls.today.req,
+      total: ls.today.up + ls.today.down,
+      coverage: ls.coverage,
+      last7: { up: ls.last7.up, down: ls.last7.down, req: ls.last7.req }
+    };
+
+    out.top = ls.hosts.slice(0, 8).map(function (x) {
+      return { host: x.host, up: x.up, down: x.down, req: x.req, total: x.total };
+    });
+
+    out.error = d.sub.lastError || null;
+    return out;
+  }
+
   function onRequest() {
     var args = readArgs();
     var url = String($request.url || '');
@@ -639,6 +682,18 @@
           body: renderHTML(d, summarize(d, now), args, now, notice, resetAsk)
         }
       });
+    }
+
+    // JSON 接口：?format=json 或 /json 路径，供 Scriptable 小组件读取
+    if (q.format === 'json' || url.indexOf('/json') >= 0) {
+      $done({
+        response: {
+          status: 200,
+          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+          body: JSON.stringify(buildJson(d, now))
+        }
+      });
+      return;
     }
 
     if (q.reset === '1') {

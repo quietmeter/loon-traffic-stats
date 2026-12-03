@@ -63,6 +63,7 @@ Loon **同一个响应只执行第一条命中的 Response Script**。请把本�
 | `CHANGELOG.md` | 变更记录，含版本差异与测试情况 |
 | `CHANGELOG.html` | 变更记录的可视化版本 |
 | `MIGRATION.md` | 重装指南，地址变更后请先读这个 |
+| `scriptable/LoonStatsWidget.js` | Scriptable 小组件脚本，主屏显示套餐与本机流量 |
 
 ## 关于脚本托管
 
@@ -80,6 +81,37 @@ https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/Loon_Traffi
 ```
 DOMAIN,raw.githubusercontent.com,<你的代理策略组>
 ```
+
+## iOS 小组件（Scriptable）
+
+插件自身提供不了主屏小组件——WidgetKit 只能由 App 的扩展提供，配置文件和脚本没有这个能力。所以小组件用 **Scriptable** 实现，脚本在 `scriptable/LoonStatsWidget.js`。
+
+**原理**：Scriptable 请求 `http://loon.traffic.stats/?format=json`，由本插件的 `request` 规则拦截并返回 JSON。因此 **Loon 必须处于运行状态**。
+
+**安装**
+
+1. App Store 搜索并安装 **Scriptable**（免费）
+2. 打开 Scriptable → 右上角 `+` → 把 `scriptable/LoonStatsWidget.js` 的内容全选粘贴
+3. 点右上角运行按钮，可先用 `presentMedium()` 预览效果
+4. 回主屏 → 长按空白 → 添加小组件 → 选 Scriptable → 选这个脚本
+
+**可选回退**
+
+脚本顶部有个 `SUB_URL` 常量，填上机场订阅链接后，Loon 未运行时会自动回退到直连订阅。此时只能显示套餐用量，本机统计那一栏会显示「Loon 未运行」。
+
+留空则关闭回退——取数失败直接显示提示。
+
+**刷新频率**
+
+iOS 系统控制，通常 15–30 分钟一次，脚本里的 `refreshAfterDate` 只是建议值，系统可以不采纳。这是平台限制，任何小组件都一样。
+
+**能显示什么**
+
+| 区域 | 内容 |
+|---|---|
+| 套餐 | 已用百分比、进度条、已用/剩余量、到期倒计时 |
+| 本机 | 今日下行、上行、请求数 |
+| 状态点 | 绿色 = 数据来自 Loon，灰色 = 来自订阅回退 |
 
 ## 已知限制
 
