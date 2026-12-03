@@ -1,45 +1,36 @@
-# 迁移与重装指南
+# 重装指南
 
-> 2026-12-03 · 账号改名与仓库迁移
+> 2026-12-03 · 插件地址变更
 
-如果你之前在 Loon 里装过这个插件，**需要按本文重新安装一次**。旧地址已经失效，不重装的话面板会白屏。
+如果你装过本插件的旧版本，需要按本文重装一次。此前使用的地址已停止服务，继续留着会拉不到脚本，面板会白屏。
 
----
+## 当前地址
 
-## 变更一览
+**插件**（Loon 里填这个）
 
-| 项目 | 旧 | 新 |
-|---|---|---|
-| GitHub 账号 | `liaohongzhi9-hub` | `quietmeter` |
-| 仓库 | `liaohongzhi9-hub/-`（已删除） | `quietmeter/loon-traffic-stats` |
-| 脚本地址 | 旧仓库路径 | `https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js` |
-| 插件地址 | 旧仓库路径 | `https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/Loon_TrafficStats.plugin` |
-| 在线站点 | 第三方静态托管 | 已下线 |
+```
+https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/Loon_TrafficStats.plugin
+```
 
-脚本内容本身没有变化（`v1.1.0`，哈希 `e90c6256…`），变的只是访问路径。
+**脚本**
 
-## 为什么要迁移
+```
+https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js
+```
 
-1. **旧安装地址指向一个第三方静态托管服务**，插件本不该依赖它——脚本托管在仓库里就够了。
-2. **旧仓库的历史提交中含该地址**，不重写历史就清不干净。
-3. **账号名含真实姓名拼音**。
+**仓库**
 
-处理方式：删除原仓库 → 新建仓库 → 账号改名。旧提交对象随仓库删除一并失效，从源头上不留残留。
+```
+https://github.com/quietmeter/loon-traffic-stats
+```
 
-## 验证结果
+当前版本 `v1.1.0`，脚本哈希 `e90c6256…`。
 
-| 检查项 | 结果 |
-|---|---|
-| 旧仓库 `liaohongzhi9-hub/-` | HTTP 404 |
-| 旧 commit `ca68d8a`（含旧地址） | HTTP 404 |
-| 新仓库 `quietmeter/loon-traffic-stats` | HTTP 200，public，`main` 分支 |
-| 仓库 6 个文件 | 全部 HTTP 200 |
-| 文中敏感字样扫描 | 0 命中 |
-| 插件 4 处 `script()` | 统一指向新仓库 |
-| 脚本哈希 | `e90c6256…` 与本地一致 |
-| 回归测试 | 48 / 48 通过 |
+## 为什么要重装
 
----
+插件的脚本托管地址变了。现在脚本和插件都只从上面那个仓库取，不再依赖任何第三方静态托管服务。
+
+旧地址已停止服务，所以旧插件虽然还在列表里，但配置里的脚本地址指向一个不存在的位置——表现就是面板打不开。
 
 ## 重装步骤
 
@@ -47,19 +38,15 @@
 
 Loon → 配置 → 插件 → 找到「流量统计」→ 左滑删除。
 
-**必须先删。** 新旧两个插件都声明了 Response Script，同时存在会互相抢第一个命中的位置，导致其中一个静默失效。
+**必须先删。** 插件声明了 Response Script，两份同时存在会抢「第一个命中」的位置，导致其中一个静默失效，而且很难排查。
 
 ### 2. 添加新插件
 
 Loon → 配置 → 插件 → 右上角 **+**
 
-在 **URL** 栏粘贴：
+在 **URL** 栏粘贴上面那条插件地址。
 
-```
-https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/Loon_TrafficStats.plugin
-```
-
-> 输入框里灰色的 `raw.githubusercontent.com` 是**占位示例**，不是已填内容。必须粘贴完整地址（含 `https://` 和路径）。
+> 输入框里灰色的 `raw.githubusercontent.com` 是**占位示例**，不是已填内容。必须粘贴完整地址（含 `https://` 和完整路径）。
 
 别名填「流量统计」或任意你喜欢的名字。
 
@@ -67,7 +54,7 @@ https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/Loon_Traffi
 
 保存后回到插件列表，**点一下「更新」**。
 
-这一步才真正下载插件内容。不点等于没装——插件会显示在列表里，但内容是空的。
+这一步才真正下载插件内容。不点等于没装——插件会显示在列表里，但内容是空的，后续所有步骤都会失败。
 
 ### 4. 启用插件
 
@@ -102,14 +89,9 @@ http://loon.traffic.stats/
 
 ### 如果订阅显示「拉取失败」
 
-这是机场侧的问题，不是插件故障。展开面板里的**诊断信息**，可以看到：
+这是机场侧的问题，不是插件故障。展开面板里的**诊断信息**，可以看到尝试过的 User-Agent、HTTP 状态码、响应头名称清单、正文前 160 字。
 
-- 尝试过的 User-Agent
-- 响应里的 HTTP 状态码
-- 响应头名称清单
-- 正文前 160 字
-
-据此可判断是哪种情况：
+据此判断：
 
 | 症状 | 原因 | 处理 |
 |---|---|---|
@@ -126,8 +108,8 @@ http://loon.traffic.stats/
 
 脚本没拉下来。打开 Loon 的「日志」，找 `traffic.js` 相关条目：
 
-- `HTTP 404` → 插件里的脚本地址写错了
-- `timeout` / 连接失败 → `raw.githubusercontent.com` 走的是直连，被阻断
+- `HTTP 404` → 插件里的脚本地址写错了，检查是否漏了路径
+- `timeout` / 连接失败 → `raw.githubusercontent.com` 走的是直连，被阻断了
 
 后者可以在 Loon 的「配置 → 规则」里加一条（策略从下拉列表选你自己的代理组，不要手打）：
 
@@ -148,18 +130,12 @@ DOMAIN,raw.githubusercontent.com,<你的代理策略组>
 
 不建议填 `*`：全量解密会让启用证书固定的 App 断网，也明显更耗电。
 
-**旧地址还能打开？**
-
-`liaohongzhi9-hub/loon-traffic-stats` 目前仍返回 200，这是 GitHub 改名后留下的重定向。
-
-**不要依赖它。** 官方明确说明：一旦有人抢注了旧用户名 `liaohongzhi9-hub` 并创建同名仓库，这条重定向就会被覆盖并失效。本文所有地址用的都是新路径，不依赖重定向。
-
 ---
 
 ## 数据会丢吗
 
 不会。
 
-插件数据存在 iPhone 本机的 Loon 存储里（键 `loon.traffic.stats.v1`），与仓库地址无关。重装插件不会清除历史统计。
+插件数据存在 iPhone 本机的 Loon 存储里（键 `loon.traffic.stats.v1`），与插件地址无关。重装不会清除历史统计。
 
 如果确实想清空：面板右上角「清空本机统计」→ 确认。该操作只清本机分域名统计，订阅趋势与预警记录保留。
