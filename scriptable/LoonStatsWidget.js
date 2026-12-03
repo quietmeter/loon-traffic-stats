@@ -13,6 +13,9 @@
 const LOON_API = "http://loon.traffic.stats/?format=json";
 const SUB_URL = "";          // 可选：机场订阅链接，留空则关闭回退
 const TIMEOUT_SEC = 8;
+// 期望刷新间隔（分钟）。注意：这只是「请求」，iOS 会按每日刷新配额自行决定，
+// 通常一天 40~70 次，实际间隔多在 15~30 分钟。设得过小不会更快，反而可能被降级。
+const REFRESH_MIN = 5;
 
 // ------------------------------------------------------------------
 
@@ -25,6 +28,12 @@ function fmtBytes(n) {
   if (i === 0) return Math.round(n) + " B";
   const d = n >= 100 ? 0 : n >= 10 ? 1 : 2;
   return n.toFixed(d) + " " + u[i];
+}
+
+function fmtTime(ts) {
+  const d = new Date(ts);
+  const p = (n) => (n < 10 ? "0" : "") + n;
+  return p(d.getHours()) + ":" + p(d.getMinutes());
 }
 
 function accentColor(pct) {
@@ -109,6 +118,8 @@ function makeWidget(data) {
   const w = new ListWidget();
   w.backgroundColor = Color.dynamic(new Color("#ffffff"), new Color("#1c1c1e"));
   w.setPadding(14, 14, 14, 14);
+  // 点击小组件 → 在 Scriptable 内立即重新运行本脚本，看到最新数据
+  w.url = "scriptable:///run/" + encodeURIComponent(Script.name());
 
   const s = data.sub || {};
   const pct = s.configured ? (s.pct || 0) : 0;
@@ -128,11 +139,10 @@ function makeWidget(data) {
   title.textColor = sub();
   head.addSpacer();
 
-  if (data.source !== "loon") {
-    const tag = head.addText("离线");
-    tag.font = Font.systemFont(10);
-    tag.textColor = sub();
-  }
+  // 数据时间戳：让「数据有多旧」一眼可见，比苦等刷新更实用
+  const stamp = head.addText(fmtTime(data.updatedAt || Date.now()));
+  stamp.font = Font.systemFont(10);
+  stamp.textColor = sub();
 
   if (!s.configured) {
     w.addSpacer();
@@ -276,7 +286,7 @@ try {
   widget.addSpacer();
 }
 
-widget.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+widget.refreshAfterDate = new Date(Date.now() + REFRESH_MIN * 60 * 1000);
 
 if (config.runsInWidget) {
   Script.setWidget(widget);
