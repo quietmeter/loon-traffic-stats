@@ -69,12 +69,12 @@
 
 ### 2026-12-03 · 脚本源统一为 GitHub raw
 
-- 脚本与插件统一托管于 **GitHub raw**：`https://raw.githubusercontent.com/liaohongzhi9-hub/loon-traffic-stats/main/traffic.js`
+- 脚本与插件统一托管于 **GitHub raw**：`https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js`
 - 此前使用过的第三方静态托管镜像已停用，仓库不再依赖任何外部发布服务
 - 曾短暂在插件中加入 `[Rule] DOMAIN,raw.githubusercontent.com,PROXY`，随后**移除**。原因：`PROXY` 不是 Loon 内建策略名（Loon 仅有 `DIRECT`、`REJECT` 为保留策略），它是机场模板的命名惯例。若配置中无同名策略组，该规则成为悬空引用，官方 FAQ 明确要求「引用策略组时确认该组实际存在」。改由机场配置自带的 GitHub 代理规则兜底。
 - 插件因此不含任何策略组假设，卸载/重装不会受用户配置差异影响。
 
 ### 2026-12-03 · 仓库建立
 
-- 源码推送至 `liaohongzhi9-hub/-`，`main` 分支
+- 源码推送至 `quietmeter/-`，`main` 分支
 - 推送后逐文件校验 sha256，与本地完全一致

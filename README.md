@@ -20,7 +20,7 @@ Loon 自带的统计只有「代理 / 直连 / WiFi」总量，看不到：
 Loon → 配置 → 插件 → 添加，粘贴：
 
 ```
-https://raw.githubusercontent.com/liaohongzhi9-hub/loon-traffic-stats/main/Loon_TrafficStats.plugin
+https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/Loon_TrafficStats.plugin
 ```
 
 ### 方式二：本地安装
@@ -68,8 +68,8 @@ Loon **同一个响应只执行第一条命中的 Response Script**。请把本�
 脚本与插件都托管在本仓库的 raw 地址：
 
 ```
-https://raw.githubusercontent.com/liaohongzhi9-hub/loon-traffic-stats/main/traffic.js
-https://raw.githubusercontent.com/liaohongzhi9-hub/loon-traffic-stats/main/Loon_TrafficStats.plugin
+https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js
+https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/Loon_TrafficStats.plugin
 ```
 
 `raw.githubusercontent.com` 在国内网络下可能不可达。如果 Loon 的规则让这个域名走直连，脚本就会拉取失败、插件整个不工作。
