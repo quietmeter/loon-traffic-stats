@@ -118,8 +118,8 @@ function makeWidget(data) {
   const w = new ListWidget();
   w.backgroundColor = Color.dynamic(new Color("#ffffff"), new Color("#1c1c1e"));
   w.setPadding(14, 14, 14, 14);
-  // 点击小组件 → 在 Scriptable 内立即重新运行本脚本，看到最新数据
-  w.url = "scriptable:///run/" + encodeURIComponent(Script.name());
+  // 点击小组件 → 用 Safari 打开完整面板（由 Loon 拦截渲染）
+  w.url = "http://loon.traffic.stats/";
 
   const s = data.sub || {};
   const pct = s.configured ? (s.pct || 0) : 0;
