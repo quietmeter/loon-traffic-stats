@@ -122,6 +122,13 @@
       if (!d.days || typeof d.days !== 'object') d.days = {};
       if (!d.sub || typeof d.sub !== 'object') d.sub = emptyStore().sub;
       if (!Array.isArray(d.sub.points)) d.sub.points = [];
+      // 旧版本曾把订阅正文开头存进诊断信息，可能含节点凭据，读到就清掉。
+      if (d.sub.diag && typeof d.sub.diag === 'object') {
+        delete d.sub.diag.bodyHead;
+        if (Array.isArray(d.sub.diag.attempts)) {
+          d.sub.diag.attempts.forEach(function (a) { if (a) delete a.bodyHead; });
+        }
+      }
       return d;
     } catch (e) {
       console.log('[traffic] 本地数据解析失败，已重建: ' + e);
@@ -135,6 +142,20 @@
     } catch (e) {
       console.log('[traffic] 本地数据写入失败: ' + e);
     }
+  }
+
+  // 面板写操作（清空 / 拉取订阅）的随机令牌，只出现在面板自己生成的链接里，
+  // 避免外部网页用一个 GET 请求就触发清空。令牌随数据一起存本机。
+  function ensurePanelToken(d) {
+    if (d.panelToken && typeof d.panelToken === 'string' && d.panelToken.length >= 16) {
+      return d.panelToken;
+    }
+    var t = '';
+    for (var i = 0; i < 4; i++) {
+      t += Math.floor(Math.random() * 0xffffffff).toString(16);
+    }
+    d.panelToken = (t + Date.now().toString(16)).slice(0, 32);
+    return d.panelToken;
   }
 
   // 确保今天的桶存在，并清理过期数据
@@ -155,7 +176,7 @@
 
   function onResponse() {
     var url = String($request.url || '');
-    if (url.indexOf(PANEL_HOST) >= 0) { $done({}); return; }
+    if (hostOf(url) === PANEL_HOST) { $done({}); return; }
 
     var d = load();
     var day = roll(d, Date.now());
@@ -230,18 +251,19 @@
   }
 
   // 依次尝试「Loon 默认 UA」与「Clash UA」：部分机场按 UA 决定是否附带流量头。
-  // 全部失败时返回诊断信息（每次尝试的结果、响应头名、正文开头），便于定位原因。
+  // 全部失败时返回诊断信息（每次尝试的结果、响应头名、正文长度），便于定位原因。
   var SUB_UA_LIST = ['', 'Clash/1.18.0'];
 
   function fetchSub(url, cb) {
     var attempts = [];
 
     function snapshot(ua, response, body) {
-      var d = { ua: ua || 'default', status: response ? response.status : null, headers: [], bodyHead: '' };
+      // 只记响应头名称和正文长度，不保存正文内容：订阅正文可能含节点凭据。
+      var d = { ua: ua || 'default', status: response ? response.status : null, headers: [], bodyBytes: 0 };
       var hs = response && response.headers;
       if (hs) Object.keys(hs).forEach(function (k) { d.headers.push(String(k)); });
       var b = body || (response && response.body);
-      if (b) d.bodyHead = String(b).slice(0, 160);
+      if (b) d.bodyBytes = String(b).length;
       return d;
     }
 
@@ -251,7 +273,7 @@
         var msg = last.error
           ? String(last.error) + (attempts.length > 1 ? '（已尝试 ' + attempts.length + ' 种 UA）' : '')
           : '响应中没有 subscription-userinfo，正文也没有 upload/total 字段（机场未适配）';
-        return cb({ msg: msg, diag: last });
+        return cb({ msg: msg, diag: { attempts: attempts } });
       }
       var ua = SUB_UA_LIST[i];
       var opts = { url: url, timeout: 15000 };
@@ -331,18 +353,30 @@
     s.expireLeftDays = s.expire ? (s.expire * 1000 - now) / 864e5 : null;
     s.daily = dailyDeltas(d.sub.points);
 
-    var today = dayKey(now);
-    var prev7 = s.daily.filter(function (x) { return x.day < today; }).slice(-7);
-    var sum = 0;
-    prev7.forEach(function (x) { sum += x.used; });
-    s.avg7 = prev7.length ? sum / prev7.length : null;
+    // 近 7 天日均：用采样点首尾差除以实际跨度，避免首日不完整、
+    // 中间缺采样时把日均算低。窗口截止到今天开始之前（今天未结束不计）。
+    s.avg7 = null;
+    var pts = d.sub.points;
+    var todayStart = dayStart(now);
+    var endPt = null, startPt = null;
+    for (var i = pts.length - 1; i >= 0; i--) {
+      if (!endPt && pts[i][0] < todayStart) endPt = pts[i];
+      if (endPt && pts[i][0] <= todayStart - 7 * 864e5) { startPt = pts[i]; break; }
+    }
+    if (endPt && !startPt && pts.length && pts[0][0] < endPt[0]) startPt = pts[0];
+    if (endPt && startPt && endPt[0] > startPt[0]) {
+      var delta = (endPt[1] + endPt[2]) - (startPt[1] + startPt[2]);
+      var spanDays = (endPt[0] - startPt[0]) / 864e5;
+      if (delta >= 0 && spanDays >= 0.5) s.avg7 = delta / spanDays;
+    }
 
     s.level = 0;
     ALERT_STEPS.forEach(function (st) { if (s.pct * 100 >= st - 1e-9) s.level = st; });
 
+    s.expired = !!(s.expire && s.expire * 1000 <= now);
     s.emptyAt = null;
     s.paceOK = null;
-    if (s.total > 0 && s.avg7 > 0) {
+    if (s.total > 0 && s.avg7 > 0 && !s.expired) {
       s.emptyAt = now + (s.remain / s.avg7) * 864e5;
       s.paceOK = !s.expire || s.emptyAt >= s.expire * 1000;
     }
@@ -359,11 +393,13 @@
     }
     if (s.expire) {
       lines.push('到期 ' + fmtDate(s.expire * 1000) +
-        (s.expireLeftDays != null ? '（还剩 ' + Math.ceil(s.expireLeftDays) + ' 天）' : ''));
+        (s.expired ? '（已到期）' :
+          s.expireLeftDays != null ? '（还剩 ' + Math.ceil(s.expireLeftDays) + ' 天）' : ''));
     }
     if (s.avg7 != null) {
       lines.push('近 7 天日均 ' + fmtBytes(s.avg7) +
-        (s.total && s.avg7 > 0 ? (s.paceOK ? '，按当前节奏可撑到到期' : '，预计 ' + fmtDate(s.emptyAt) + ' 用完') : ''));
+        (s.total && s.avg7 > 0 && !s.expired ?
+          (s.paceOK ? '，按当前节奏可撑到到期' : '，预计 ' + fmtDate(s.emptyAt) + ' 用完') : ''));
     }
     return lines.join('\n');
   }
@@ -522,13 +558,13 @@
       '<meta name="color-scheme" content="light"><title>Loon 流量统计</title><style>' + CSS + '</style></head><body><div class="wrap">');
     h.push('<header class="top"><div><h1>Loon 流量统计</h1>' +
       '<p class="sub">更新于 ' + fmtDateTime(now) + ' · 数据只存本机</p></div>' +
-      '<div class="acts">' + (args.subUrl ? '<a href="?refresh=1">拉取订阅</a>' : '') +
-      '<a class="warn" href="?reset=1">清空本机统计</a></div></header>');
+      '<div class="acts">' + (args.subUrl ? '<a href="?refresh=1&amp;t=' + esc(d.panelToken || '') + '">拉取订阅</a>' : '') +
+      '<a class="warn" href="?reset=1&amp;t=' + esc(d.panelToken || '') + '">清空本机统计</a></div></header>');
     if (notice) h.push('<div class="notice">' + esc(notice) + '</div>');
 
     if (resetAsk) {
       h.push('<section class="card"><h2>确认清空？</h2><p class="note">只清除本机分域名统计，订阅趋势与预警不受影响。</p>' +
-        '<div class="acts"><a class="warn" href="?reset=1&amp;confirm=1">确认清空</a><a href="/">取消</a></div></section>');
+        '<div class="acts"><a class="warn" href="?reset=1&amp;confirm=1&amp;t=' + esc(d.panelToken || '') + '">确认清空</a><a href="/">取消</a></div></section>');
     }
 
     // ---- 机场套餐 ----
@@ -541,7 +577,9 @@
         h.push('<div class="bar"><i style="width:' + (s.pct * 100).toFixed(2) + '%;background:' + barColor + '"></i></div>');
       }
       var pace = '数据不足';
-      if (s.total && s.avg7 != null && s.avg7 > 0) {
+      if (s.expired) {
+        pace = '<span class="pill bad">套餐已到期</span>';
+      } else if (s.total && s.avg7 != null && s.avg7 > 0) {
         pace = s.paceOK ? '<span class="pill ok">按当前节奏可撑到到期</span>' :
           '<span class="pill bad">预计 ' + esc(fmtDate(s.emptyAt)) + ' 用完</span>';
       }
@@ -550,7 +588,8 @@
         '↑ ' + fmtBytes(s.last.upload) + ' · ↓ ' + fmtBytes(s.last.download)));
       h.push(kv('套餐总量', s.total ? fmtBytes(s.total) : '未提供', '以机场结算为准'));
       h.push(kv('到期', s.expire ? fmtDate(s.expire * 1000) : '未知',
-        s.expireLeftDays != null ? '还剩 ' + Math.ceil(s.expireLeftDays) + ' 天' : ''));
+        s.expired ? '已到期' :
+          s.expireLeftDays != null ? '还剩 ' + Math.ceil(s.expireLeftDays) + ' 天' : ''));
       h.push(kv('近 7 天日均', s.avg7 != null ? fmtBytes(s.avg7) : '数据不足', pace, true));
       h.push('</div>');
       h.push('<div style="margin-top:14px">' + barChart(s.daily, now) + '</div>');
@@ -561,12 +600,15 @@
       h.push('<p class="empty">已填写订阅链接，但还没有成功拉到流量数据。' +
         (d.sub.lastError ? '最近一次失败：' + esc(d.sub.lastError) : '点上方「拉取订阅」试一次。') + '</p>');
       if (d.sub.diag) {
-        h.push('<div class="notice"><b>诊断信息</b><br>' +
-          '尝试 UA：' + esc(d.sub.diag.ua || '-') +
-          ' · HTTP ' + esc(String(d.sub.diag.status == null ? '-' : d.sub.diag.status)) + '<br>' +
-          '响应头：' + (d.sub.diag.headers && d.sub.diag.headers.length ? esc(d.sub.diag.headers.join(', ')) : '（空）') + '<br>' +
-          '正文开头：' + (d.sub.diag.bodyHead ? '<code style="word-break:break-all">' + esc(d.sub.diag.bodyHead) + '</code>' : '（空）') +
-          '</div>');
+        var diagAttempts = Array.isArray(d.sub.diag.attempts) ? d.sub.diag.attempts : [d.sub.diag];
+        var diagHtml = diagAttempts.map(function (a, idx) {
+          return '尝试 ' + (idx + 1) + '：UA ' + esc(a.ua || '-') +
+            (a.error ? ' · 错误：' + esc(a.error) :
+              ' · HTTP ' + esc(String(a.status == null ? '-' : a.status)) + '<br>' +
+              '响应头：' + (a.headers && a.headers.length ? esc(a.headers.join(', ')) : '（空）') + '<br>' +
+              '正文长度：' + esc(String(a.bodyBytes || 0)) + ' 字节（不保存正文，避免凭据泄露）');
+        }).join('<br>');
+        h.push('<div class="notice"><b>诊断信息</b><br>' + diagHtml + '</div>');
       }
     } else {
       h.push('<p class="empty">未启用订阅统计。在 Loon 插件参数里打开「启用订阅统计」并填写机场订阅链接后，这里会显示套餐用量、每日趋势和预警。</p>');
@@ -630,6 +672,7 @@
       remain: s.remain,
       pct: s.pct,
       expire: s.expire,
+      expired: !!s.expired,
       expireLeftDays: s.expireLeftDays,
       avg7: s.avg7,
       emptyAt: s.emptyAt,
@@ -660,19 +703,31 @@
   function onRequest() {
     var args = readArgs();
     var url = String($request.url || '');
-    if (url.indexOf(PANEL_HOST) < 0 && url.indexOf('/loon-traffic') < 0) { $done({}); return; }
+    var host = hostOf(url);
+    var pathMatch = /^https?:\/\/[^\/:?#]+(?::\d+)?(\/[^?#]*)?/i.exec(url);
+    var path = (pathMatch && pathMatch[1]) || '/';
+    var isPanel = host === PANEL_HOST ||
+      (host === 'example.com' && path.indexOf('/loon-traffic') === 0);
+    if (!isPanel) { $done({}); return; }
 
     var d = load();
     var now = Date.now();
     roll(d, now);
+    var hadToken = !!d.panelToken;
+    ensurePanelToken(d);
+    if (!hadToken) save(d);
     var q = {};
     var qi = url.indexOf('?');
     if (qi >= 0) {
       url.slice(qi + 1).split('&').forEach(function (kvStr) {
         var p = kvStr.split('=');
-        q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || '');
+        var k = p[0], v = p.slice(1).join('=');
+        try { k = decodeURIComponent(k); } catch (e) { /* 保留原文 */ }
+        try { v = decodeURIComponent(v); } catch (e) { /* 保留原文 */ }
+        q[k] = v;
       });
     }
+    var tokenOk = q.t && q.t === d.panelToken;
 
     function respond(notice, resetAsk) {
       $done({
@@ -685,7 +740,7 @@
     }
 
     // JSON 接口：?format=json 或 /json 路径，供 Scriptable 小组件读取
-    if (q.format === 'json' || url.indexOf('/json') >= 0) {
+    if (q.format === 'json' || path === '/json' || path.indexOf('/json/') === 0) {
       $done({
         response: {
           status: 200,
@@ -697,7 +752,9 @@
     }
 
     if (q.reset === '1') {
-      if (q.confirm === '1') {
+      if (!tokenOk) {
+        respond('这个清空链接已失效，请从面板右上角重新操作。');
+      } else if (q.confirm === '1') {
         d.days = {};
         roll(d, now);
         save(d);
@@ -708,6 +765,10 @@
       return;
     }
 
+    if (q.refresh === '1' && !tokenOk) {
+      respond('这个刷新链接已失效，请从面板右上角重新操作。');
+      return;
+    }
     if (q.refresh === '1' && args.subUrl) {
       fetchSub(args.subUrl, function (err, info) {
         if (err) {
