@@ -278,6 +278,22 @@ test('数据导出需要令牌，且不包含面板令牌', () => {
   });
   assert.ok(legit.done.response.headers['Content-Disposition'].includes('loon-traffic-stats-'));
   const payload = JSON.parse(legit.done.response.body);
-  assert.strictEqual(payload.version, '1.3.0');
+  assert.strictEqual(payload.version, '1.3.1');
   assert.ok(!legit.done.response.body.includes(token), '导出内容不应包含面板令牌');
+});
+
+test('面板一分钟自动更新，确认清空页不自动刷新', () => {
+  const html = panel(emptyStore()).done.response.body;
+  assert.ok(html.includes('60 秒后自动更新'));
+  assert.ok(html.includes('location.replace(location.pathname)'),
+    '刷新应去掉查询串，避免重复触发拉取/清空');
+  const home = panel(emptyStore());
+  const token = /reset=1&amp;t=([a-z0-9]+)/.exec(home.done.response.body)[1];
+  const ask = run({
+    kv: home.kv,
+    request: { url: 'http://loon.traffic.stats/?reset=1&t=' + token, method: 'GET', headers: {} },
+    argument: { sub_url: '', sub_alert: true },
+  }).done.response.body;
+  assert.ok(ask.includes('确认清空'));
+  assert.ok(!ask.includes('auto-refresh-note'), '确认页不应自动刷新');
 });

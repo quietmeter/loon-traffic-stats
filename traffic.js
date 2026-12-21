@@ -1,5 +1,5 @@
 /*
- * Loon 流量统计 · traffic.js  v1.3.0
+ * Loon 流量统计 · traffic.js  v1.3.1
  * ------------------------------------------------------------------
  * 一个脚本承担三种角色（由 Loon 的触发方式决定）：
  *   1) http-response ：本机 HTTP 分域名流量统计（按 Content-Length 计量）
@@ -13,7 +13,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.3.0';
+  var VERSION = '1.3.1';
   var KEY = 'loon.traffic.stats.v1';            // 旧版单键，仅作迁移来源保留
   var LOCAL_KEY = 'loon.traffic.stats.local.v2'; // 本机分域名统计 + 自检元数据
   var SUB_KEY = 'loon.traffic.stats.sub.v2';     // 机场订阅采样与预警状态
@@ -906,7 +906,8 @@
       '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
       '<meta name="color-scheme" content="light"><title>Loon 流量统计</title><style>' + CSS + '</style></head><body><div class="wrap">');
     h.push('<header class="top"><div><h1>Loon 流量统计</h1>' +
-      '<p class="sub">更新于 ' + fmtDateTime(now) + ' · 数据只存本机</p></div>' +
+      '<p class="sub">更新于 ' + fmtDateTime(now) + ' · 数据只存本机' +
+      (resetAsk ? '' : ' · <span id="auto-refresh-note">60 秒后自动更新</span>') + '</p></div>' +
       '<div class="acts">' + (args.subs.length ? '<a href="?refresh=1&amp;t=' + esc(d.panelToken || '') + '">拉取订阅</a>' : '') +
       '<a href="?export=1&amp;t=' + esc(d.panelToken || '') + '">导出数据</a>' +
       '<a class="warn" href="?reset=1&amp;t=' + esc(d.panelToken || '') + '">清空本机统计</a></div></header>');
@@ -1056,6 +1057,20 @@
     h.push('<footer>口径说明：本机统计只覆盖可被 Loon 解析的 HTTP 请求（明文 HTTP 或已 MitM 解密的 HTTPS），' +
       '不含 QUIC/UDP、TLS/TCP/IP 包头开销；并发请求同时写入时可能有少量丢失。' +
       '订阅用量来自机场侧 subscription-userinfo，以机场结算为准。流量统计 v' + VERSION + '。</footer>');
+    if (!resetAsk) {
+      h.push('<script>(function(){' +
+        'try{var y=sessionStorage.getItem("loon-traffic-scroll");' +
+        'if(y){window.scrollTo(0,parseInt(y,10)||0);sessionStorage.removeItem("loon-traffic-scroll");}}catch(e){}' +
+        'var left=60;var note=document.getElementById("auto-refresh-note");' +
+        'setInterval(function(){' +
+        'if(document.hidden)return;' +
+        'left-=1;' +
+        'if(note)note.textContent=left+" 秒后自动更新";' +
+        'if(left<=0){try{sessionStorage.setItem("loon-traffic-scroll",String(window.scrollY));}catch(e){}' +
+        'location.replace(location.pathname);}' +
+        '},1000);' +
+        '})();</script>');
+    }
     h.push('</div></body></html>');
     return h.join('');
   }
