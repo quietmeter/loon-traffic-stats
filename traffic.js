@@ -1,5 +1,5 @@
 /*
- * Loon 流量统计 · traffic.js  v1.3.1
+ * Loon 流量统计 · traffic.js  v1.3.2
  * ------------------------------------------------------------------
  * 一个脚本承担三种角色（由 Loon 的触发方式决定）：
  *   1) http-response ：本机 HTTP 分域名流量统计（按 Content-Length 计量）
@@ -13,7 +13,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.3.1';
+  var VERSION = '1.3.2';
   var KEY = 'loon.traffic.stats.v1';            // 旧版单键，仅作迁移来源保留
   var LOCAL_KEY = 'loon.traffic.stats.local.v2'; // 本机分域名统计 + 自检元数据
   var SUB_KEY = 'loon.traffic.stats.sub.v2';     // 机场订阅采样与预警状态
@@ -1101,6 +1101,7 @@
       level: sum.level,
       src: sum.last.src || 'header',
       lastAt: sum.last.t,
+      dailyToday: sum.daily && sum.daily.length ? sum.daily[sum.daily.length - 1].used : null,
       resetDay: sum.resetDay || 0,
       nextResetAt: sum.nextResetAt || null,
       usedSinceReset: sum.usedSinceReset

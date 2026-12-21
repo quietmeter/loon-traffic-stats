@@ -18,7 +18,7 @@ const TIMEOUT_SEC = 8;
 // 期望刷新间隔（分钟）。注意：这只是「请求」，iOS 会按每日刷新配额自行决定，
 // 通常一天 40~70 次，实际间隔多在 15~30 分钟。设得过小不会更快，反而可能被降级。
 const REFRESH_MIN = 5;
-const WIDGET_VERSION = "1.3.1"; // 与插件版本对齐，插件更新后小组件会提示跑安装器
+const WIDGET_VERSION = "1.3.2"; // 与插件版本对齐，插件更新后小组件会提示跑安装器
 
 // ------------------------------------------------------------------
 
@@ -244,6 +244,25 @@ function makeWidget(data) {
     ? Color.dynamic(new Color("#c2410c"), new Color("#ff9f0a"))
     : sub();
 
+  if (s.nextResetAt) {
+    const rd = new Date(s.nextResetAt);
+    const rst = left.addText("下次重置 " + (rd.getMonth() + 1) + "/" + rd.getDate());
+    rst.font = Font.systemFont(10);
+    rst.textColor = sub();
+  }
+  if (s.avg7 != null) {
+    const avg = left.addText("日均 " + fmtBytes(s.avg7) +
+      (s.paceOK === false && s.emptyAt ? " · 预计 " +
+        (new Date(s.emptyAt).getMonth() + 1) + "/" + new Date(s.emptyAt).getDate() + " 用完" : ""));
+    avg.font = Font.systemFont(10);
+    avg.textColor = s.paceOK === false ? warnColor() : sub();
+    avg.lineLimit = 1;
+  } else if (s.dailyToday != null) {
+    const dt = left.addText("机场今日 " + fmtBytes(s.dailyToday));
+    dt.font = Font.systemFont(10);
+    dt.textColor = sub();
+  }
+
   body.addSpacer(12);
   const divider = body.addStack();
   divider.backgroundColor = Color.dynamic(new Color("#eef0f4"), new Color("#2c2f36"));
@@ -267,6 +286,8 @@ function makeWidget(data) {
       ["上行", fmtBytes(l.up)],
       ["请求", l.req + " 次"],
     ];
+    if (l.last7) rows.push(["近7天", fmtBytes(l.last7.down + l.last7.up)]);
+    if (l.coverage != null) rows.push(["可计量", Math.round(l.coverage * 100) + "%"]);
     rows.forEach(([k, v]) => {
       const r = right.addStack();
       r.layoutHorizontally();
@@ -292,6 +313,53 @@ function makeWidget(data) {
     const n2 = right.addText("仅显示套餐");
     n2.font = Font.systemFont(10);
     n2.textColor = sub();
+  }
+
+  // 底部：Top 域名 + 类型分布，把中号下半截用起来
+  const top = (data.top || [])[0];
+  const types = (data.local && data.local.types) || [];
+  if (top || types.length) {
+    w.addSpacer(8);
+    const foot = w.addStack();
+    foot.layoutHorizontally();
+    foot.centerAlignContent();
+    if (top) {
+      const tt = foot.addText("Top " + (top.label || top.host) + " " + fmtBytes(top.total));
+      tt.font = Font.systemFont(10);
+      tt.textColor = sub();
+      tt.lineLimit = 1;
+    }
+    foot.addSpacer();
+    if (types.length) {
+      const typeTxt = types.slice(0, 3)
+        .map((t) => t.label + " " + fmtBytes(t.total)).join(" · ");
+      const ty = foot.addText(typeTxt);
+      ty.font = Font.systemFont(10);
+      ty.textColor = sub();
+      ty.lineLimit = 1;
+    }
+  }
+
+  // 大号：再加域名榜
+  if (config.widgetFamily === "large" && (data.top || []).length > 1) {
+    w.addSpacer(10);
+    const rankTitle = w.addText("今日域名 Top");
+    rankTitle.font = Font.semiboldSystemFont(10);
+    rankTitle.textColor = sub();
+    data.top.slice(0, 6).forEach((x) => {
+      w.addSpacer(3);
+      const r = w.addStack();
+      r.layoutHorizontally();
+      r.centerAlignContent();
+      const name = r.addText(x.label ? x.label + " · " + x.host : x.host);
+      name.font = Font.systemFont(10);
+      name.textColor = ink();
+      name.lineLimit = 1;
+      r.addSpacer();
+      const val = r.addText(fmtBytes(x.total) + " · " + x.req + " 次");
+      val.font = Font.systemFont(10);
+      val.textColor = sub();
+    });
   }
 
   w.addSpacer();

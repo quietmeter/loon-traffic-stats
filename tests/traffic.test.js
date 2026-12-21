@@ -278,7 +278,7 @@ test('数据导出需要令牌，且不包含面板令牌', () => {
   });
   assert.ok(legit.done.response.headers['Content-Disposition'].includes('loon-traffic-stats-'));
   const payload = JSON.parse(legit.done.response.body);
-  assert.strictEqual(payload.version, '1.3.1');
+  assert.strictEqual(payload.version, '1.3.2');
   assert.ok(!legit.done.response.body.includes(token), '导出内容不应包含面板令牌');
 });
 
