@@ -1,6 +1,8 @@
 #!name = 流量统计 Traffic Stats
 #!desc = 给 Loon 补流量统计：① 机场套餐用量趋势 + 用量预警（读取订阅 subscription-userinfo）；② 本机 HTTP 分域名统计（明文 HTTP + 已 MitM 解密的域名）。面板地址：http://loon.traffic.stats （备用：http://example.com/loon-traffic ）
 #!author = 刘亦菲的老公
+#!homepage = https://github.com/quietmeter/loon-traffic-stats
+#!date = 2026-12-21
 #!tag = 工具,流量
 #!type = normal
 #!loon_version = 3.5.1(983)
@@ -18,13 +20,13 @@ stat_local = switch,true,tag=本机分域名统计,desc=只对明文 HTTP 与 [M
 response if ${url} ~= /^https?:\/\//i then script("https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js") with enable=${stat_local}, tag="流量统计·本机", timeout=5
 
 # ② 机场订阅轮询（记录趋势 + 预警）
-cron ${sub_cron} then script("https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js", {${sub_url}, ${sub_alert}}) with enable=${sub_enabled}, tag="流量统计·订阅", timeout=60
+cron ${sub_cron} then script("https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js", {${sub_url}, ${sub_alert}, ${sub_enabled}, ${stat_local}}) with enable=${sub_enabled}, tag="流量统计·订阅", timeout=60
 
 # ③ 面板页面（Safari 打开 http://loon.traffic.stats）
-request if ${url} ~= /^https?:\/\/(?:loon\.traffic\.stats|example\.com\/loon-traffic)\/?/i then script("https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js", {${sub_url}, ${sub_alert}}) with tag="流量统计·面板", timeout=30
+request if ${url} ~= /^https?:\/\/(?:loon\.traffic\.stats|example\.com\/loon-traffic)\/?/i then script("https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js", {${sub_url}, ${sub_alert}, ${sub_enabled}, ${stat_local}}) with tag="流量统计·面板", timeout=30
 
 # ④ 手动刷新（在 Loon 的脚本页手动运行，结果以弹窗显示）
-generic then script("https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js", {${sub_url}, ${sub_alert}}) with tag="流量统计·立即刷新", img_url="arrow.clockwise.system", timeout=60
+generic then script("https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js", {${sub_url}, ${sub_alert}, ${sub_enabled}, ${stat_local}}) with tag="流量统计·立即刷新", img_url="arrow.clockwise.system", timeout=60
 
 [Mitm]
 # 想统计哪些 HTTPS 域名，就在下一行填哪些（需先在 Loon 里安装并信任证书）。

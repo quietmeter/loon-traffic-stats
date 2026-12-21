@@ -1,17 +1,22 @@
 /*
- * Loon 流量统计 · traffic.js  v1.1.0
+ * Loon 流量统计 · traffic.js  v1.2.0
  * ------------------------------------------------------------------
  * 一个脚本承担三种角色（由 Loon 的触发方式决定）：
  *   1) http-response ：本机 HTTP 分域名流量统计（按 Content-Length 计量）
  *   2) cron / generic：拉取机场订阅的 subscription-userinfo，记录趋势 + 阈值预警
  *   3) http-request  ：访问 http://loon.traffic.stats 时直接返回面板页面
- * 数据仅保存在 Loon 本地 $persistentStore（键：loon.traffic.stats.v1），不上传任何第三方。
+ * 数据仅保存在 Loon 本地 $persistentStore，不上传任何第三方。本机统计与订阅
+ * 数据分键存储（.local.v2 / .sub.v2），高频的响应路径只读写本机统计那一份，
+ * 不再每次解析、回写订阅采样点；旧版单键（.v1）数据首次运行时自动迁移。
  * 依赖的 Loon API：$request/$response、$persistentStore、$httpClient、$notification、$done
  */
 (function () {
   'use strict';
 
-  var KEY = 'loon.traffic.stats.v1';
+  var VERSION = '1.2.0';
+  var KEY = 'loon.traffic.stats.v1';            // 旧版单键，仅作迁移来源保留
+  var LOCAL_KEY = 'loon.traffic.stats.local.v2'; // 本机分域名统计 + 自检元数据
+  var SUB_KEY = 'loon.traffic.stats.sub.v2';     // 机场订阅采样与预警状态
   var KEEP_DAYS = 31;          // 日汇总保留天数
   var TOP_HOSTS = 100;         // 每天最多保留多少个域名的明细，其余并入「其他」
   var HOST_DETAIL_DAYS = 2;    // 域名明细只保留最近 N 天，更早的只留日汇总
@@ -63,9 +68,13 @@
     });
   }
 
-  // Header 名不区分大小写地取值，取不到返回 null
+  // Header 名不区分大小写地取值，取不到返回 null。
+  // 响应路径每个请求要查两次，先试常见写法直达， miss 了再全表扫描。
   function headerValue(headers, name) {
     if (!headers) return null;
+    var direct = headers[name];
+    if (direct == null) direct = headers[String(name).toLowerCase()];
+    if (direct != null) return String(direct).trim();
     var target = String(name).toLowerCase();
     for (var k in headers) {
       if (Object.prototype.hasOwnProperty.call(headers, k) && String(k).toLowerCase() === target) {
@@ -90,13 +99,20 @@
     return h;
   }
 
+  function argSwitch(v) {
+    if (v === undefined || v === null) return null; // 旧版插件配置没传这个参数
+    return v === true || v === 'true';
+  }
+
   function readArgs() {
     var a = (typeof $argument === 'undefined') ? null : $argument;
-    var o = { subUrl: '', subAlert: true };
+    var o = { subUrl: '', subAlert: true, subEnabled: null, statLocal: null };
     if (a && typeof a === 'object') {
       o.subUrl = a.sub_url ? String(a.sub_url).trim() : '';
-      o.subAlert = (a.sub_alert === undefined || a.sub_alert === null) ? true :
-        (a.sub_alert === true || a.sub_alert === 'true');
+      var alert = argSwitch(a.sub_alert);
+      o.subAlert = alert === null ? true : alert;
+      o.subEnabled = argSwitch(a.sub_enabled);
+      o.statLocal = argSwitch(a.stat_local);
     } else if (typeof a === 'string' && a.trim()) {
       o.subUrl = a.trim(); // 兼容字符串参数
     }
@@ -105,43 +121,86 @@
 
   /* ---------------- 本地存储 ---------------- */
 
+  function emptySub() {
+    return { last: null, points: [], alertLevel: 0, ok: 0, fail: 0, lastError: '', diag: null };
+  }
+
   function emptyStore() {
-    return {
-      v: 1,
-      days: {},
-      sub: { last: null, points: [], alertLevel: 0, ok: 0, fail: 0, lastError: '', diag: null }
-    };
+    return { v: 2, days: {}, sub: emptySub(), meta: { lastSeenAt: 0, lastRollDay: '' } };
   }
 
-  function load() {
+  function readJson(key) {
     try {
-      var raw = $persistentStore.read(KEY);
-      if (!raw) return emptyStore();
+      var raw = $persistentStore.read(key);
+      if (!raw) return null;
       var d = JSON.parse(raw);
-      if (!d || typeof d !== 'object') return emptyStore();
-      if (!d.days || typeof d.days !== 'object') d.days = {};
-      if (!d.sub || typeof d.sub !== 'object') d.sub = emptyStore().sub;
-      if (!Array.isArray(d.sub.points)) d.sub.points = [];
-      // 旧版本曾把订阅正文开头存进诊断信息，可能含节点凭据，读到就清掉。
-      if (d.sub.diag && typeof d.sub.diag === 'object') {
-        delete d.sub.diag.bodyHead;
-        if (Array.isArray(d.sub.diag.attempts)) {
-          d.sub.diag.attempts.forEach(function (a) { if (a) delete a.bodyHead; });
-        }
-      }
-      return d;
+      return (d && typeof d === 'object') ? d : null;
     } catch (e) {
-      console.log('[traffic] 本地数据解析失败，已重建: ' + e);
-      return emptyStore();
+      console.log('[traffic] 本地数据解析失败（' + key + '）: ' + e);
+      return null;
     }
   }
 
-  function save(d) {
-    try {
-      $persistentStore.write(JSON.stringify(d), KEY);
-    } catch (e) {
-      console.log('[traffic] 本地数据写入失败: ' + e);
+  function cleanSub(sub) {
+    if (!sub || typeof sub !== 'object') return emptySub();
+    if (!Array.isArray(sub.points)) sub.points = [];
+    // 旧版本曾把订阅正文开头存进诊断信息，可能含节点凭据，读到就清掉。
+    if (sub.diag && typeof sub.diag === 'object') {
+      delete sub.diag.bodyHead;
+      if (Array.isArray(sub.diag.attempts)) {
+        sub.diag.attempts.forEach(function (a) { if (a) delete a.bodyHead; });
+      }
     }
+    return sub;
+  }
+
+  // 只读本机统计那一份（响应热路径用）。新键还没有时从旧单键迁移，
+  // 旧键原样保留作备份，订阅那份等面板/cron 需要时再迁。
+  function loadLocal() {
+    var d = emptyStore();
+    var local = readJson(LOCAL_KEY);
+    if (!local) {
+      var legacy = readJson(KEY);
+      if (legacy) local = { days: legacy.days, panelToken: legacy.panelToken, meta: legacy.meta };
+    }
+    if (local) {
+      if (local.days && typeof local.days === 'object') d.days = local.days;
+      if (local.panelToken) d.panelToken = local.panelToken;
+      if (local.meta && typeof local.meta === 'object') d.meta = local.meta;
+    }
+    if (!d.meta || typeof d.meta !== 'object') d.meta = { lastSeenAt: 0, lastRollDay: '' };
+    return d;
+  }
+
+  function loadSubInto(d) {
+    var box = readJson(SUB_KEY);
+    if (!box) {
+      var legacy = readJson(KEY);
+      if (legacy) box = { sub: legacy.sub };
+    }
+    d.sub = cleanSub(box && box.sub);
+    return d;
+  }
+
+  // 面板 / cron 用：两份都读。响应路径不要用这个，会把订阅采样点也解析一遍。
+  function load() {
+    return loadSubInto(loadLocal());
+  }
+
+  function writeJson(key, value) {
+    try {
+      $persistentStore.write(JSON.stringify(value), key);
+    } catch (e) {
+      console.log('[traffic] 本地数据写入失败（' + key + '）: ' + e);
+    }
+  }
+
+  function saveLocal(d) {
+    writeJson(LOCAL_KEY, { v: 2, days: d.days, panelToken: d.panelToken, meta: d.meta });
+  }
+
+  function saveSub(d) {
+    writeJson(SUB_KEY, { v: 2, sub: d.sub });
   }
 
   // 面板写操作（清空 / 拉取订阅）的随机令牌，只出现在面板自己生成的链接里，
@@ -158,17 +217,24 @@
     return d.panelToken;
   }
 
-  // 确保今天的桶存在，并清理过期数据
+  // 确保今天的桶存在，并清理过期数据。清理每天只做一次：
+  // 响应路径每请求都排序扫描全部日期纯属浪费，跨天后第一次才需要。
   function roll(d, now) {
-    var keys = Object.keys(d.days).sort();
-    var cutoff = dayKey(dayStart(now) - (KEEP_DAYS - 1) * 864e5);
-    var detailCutoff = dayKey(dayStart(now) - (HOST_DETAIL_DAYS - 1) * 864e5);
-    keys.forEach(function (k) {
-      if (k < cutoff) { delete d.days[k]; return; }
-      if (k < detailCutoff && d.days[k].hosts) delete d.days[k].hosts;
-    });
     var k = dayKey(now);
-    if (!d.days[k]) d.days[k] = { up: 0, down: 0, req: 0, unknown: 0, hosts: {} };
+    if (!d.meta) d.meta = { lastSeenAt: 0, lastRollDay: '' };
+    if (d.meta.lastRollDay !== k) {
+      var cutoff = dayKey(dayStart(now) - (KEEP_DAYS - 1) * 864e5);
+      var detailCutoff = dayKey(dayStart(now) - (HOST_DETAIL_DAYS - 1) * 864e5);
+      Object.keys(d.days).forEach(function (day) {
+        if (day < cutoff) { delete d.days[day]; return; }
+        if (day < detailCutoff && d.days[day].hosts) {
+          delete d.days[day].hosts;
+          delete d.days[day].hc;
+        }
+      });
+      d.meta.lastRollDay = k;
+    }
+    if (!d.days[k]) d.days[k] = { up: 0, down: 0, req: 0, unknown: 0, hosts: {}, hc: 0 };
     return d.days[k];
   }
 
@@ -178,8 +244,11 @@
     var url = String($request.url || '');
     if (hostOf(url) === PANEL_HOST) { $done({}); return; }
 
-    var d = load();
-    var day = roll(d, Date.now());
+    // 热路径：只读本机统计那一份，不碰订阅采样点。
+    var d = loadLocal();
+    var now = Date.now();
+    var day = roll(d, now);
+    d.meta.lastSeenAt = now; // 自检用：面板据此判断统计脚本还在不在触发
 
     var up = clampInt(headerValue($request.headers, 'content-length'));
     var status = Number($response.status) || 0;
@@ -200,14 +269,19 @@
     if (!known) day.unknown += 1;
 
     if (!day.hosts) day.hosts = {};
+    if (typeof day.hc !== 'number') day.hc = Object.keys(day.hosts).length;
     var key = hostOf(url);
-    if (!day.hosts[key] && Object.keys(day.hosts).length >= TOP_HOSTS) key = OTHER;
-    var b = day.hosts[key] || (day.hosts[key] = { up: 0, down: 0, req: 0 });
+    if (!day.hosts[key] && day.hc >= TOP_HOSTS) key = OTHER;
+    var b = day.hosts[key];
+    if (!b) {
+      b = day.hosts[key] = { up: 0, down: 0, req: 0 };
+      day.hc += 1;
+    }
     b.up += up;
     b.down += down;
     b.req += 1;
 
-    save(d);
+    saveLocal(d);
     $done({});
   }
 
@@ -433,7 +507,7 @@
         d.sub.fail++;
         d.sub.lastError = msg;
         d.sub.diag = (err && err.diag) ? err.diag : null;
-        save(d);
+        saveSub(d);
         console.log('[traffic] 订阅拉取失败: ' + msg);
         $done(manual ? {
           title: '流量统计 · 拉取失败',
@@ -447,7 +521,7 @@
       record(d, now, info);
       var s = summarize(d, now);
       if (args.subAlert) maybeNotify(d, s);
-      save(d);
+      saveSub(d);
       if (manual) $done({ title: '流量统计 · 已刷新', content: textSummary(s) });
       else $done();
     });
@@ -550,6 +624,33 @@
       (s ? '<div class="s">' + (rawS ? s : esc(s)) + '</div>' : '') + '</div>';
   }
 
+  // 运行自检：统计脚本失效通常是静默的（排序被抢、开关关了、权限被关、
+  // HTTPS 域名没进 [Mitm]），面板把「最近有没有触发」摆出来方便定位。
+  function health(d, now, args) {
+    var lastSeenAt = (d.meta && d.meta.lastSeenAt) || 0;
+    var today = d.days[dayKey(now)];
+    var reqToday = today ? today.req : 0;
+    // 旧版数据没有 lastSeenAt，但今天有请求记录说明脚本在跑，别误报。
+    if (!lastSeenAt && reqToday > 0) lastSeenAt = now;
+    var ageMs = lastSeenAt ? now - lastSeenAt : null;
+    var state;
+    if (args && args.statLocal === false) state = 'off';
+    else if (!lastSeenAt) state = 'never';
+    else if (ageMs > 24 * 3600e3) state = 'stale';
+    else state = 'ok';
+    return { state: state, lastSeenAt: lastSeenAt, ageMs: ageMs, reqToday: reqToday };
+  }
+
+  function fmtAge(ms) {
+    if (ms == null) return '从未';
+    var min = Math.floor(ms / 60e3);
+    if (min < 1) return '刚刚';
+    if (min < 60) return min + ' 分钟前';
+    var hr = Math.floor(min / 60);
+    if (hr < 48) return hr + ' 小时前';
+    return Math.floor(hr / 24) + ' 天前';
+  }
+
   function renderHTML(d, s, args, now, notice, resetAsk) {
     var ls = localStats(d, now);
     var h = [];
@@ -615,6 +716,26 @@
     }
     h.push('</section>');
 
+    // ---- 运行自检 ----
+    var hl = health(d, now, args);
+    var hlPill = hl.state === 'ok' ? '<span class="pill ok">本机统计正常</span>' :
+      hl.state === 'off' ? '<span class="pill bad">本机统计已关闭</span>' :
+      hl.state === 'stale' ? '<span class="pill bad">超过 24 小时未触发</span>' :
+      '<span class="pill bad">尚未检测到触发</span>';
+    h.push('<section class="card"><h2>运行自检</h2>');
+    h.push('<div class="grid">');
+    h.push(kv('本机统计', hl.state === 'ok' ? '正常' : hl.state === 'off' ? '已关闭' : '异常', hlPill, true));
+    h.push(kv('最近触发', hl.lastSeenAt ? fmtDateTime(hl.lastSeenAt) : '从未', fmtAge(hl.ageMs)));
+    h.push(kv('今日请求', hl.reqToday + ' 次', '面板访问本身不计入'));
+    h.push(kv('插件版本', 'v' + VERSION, '脚本与面板同版'));
+    h.push('</div>');
+    if (hl.state === 'off') {
+      h.push('<p class="note" style="margin-top:10px">插件参数「本机分域名统计」是关着的，打开后重新打开几个 App 即可恢复计数。</p>');
+    } else if (hl.state !== 'ok') {
+      h.push('<p class="note" style="margin-top:10px">统计脚本长时间没被触发，依次检查：① 本插件是否排在去广告 / 改写类插件之后（同一响应只执行第一条命中的 Response Script，排太靠前会抢别人的、被别人抢则自己不跑）；② 插件参数「本机分域名统计」是否开启；③ 插件权限里「持久化存储」是否开启；④ HTTPS 域名是否已加入 [Mitm]。改完打开几个 App，再刷新本页看「最近触发」。</p>');
+    }
+    h.push('</section>');
+
     // ---- 本机分域名统计 ----
     var cov = ls.coverage == null ? '—' : Math.round(ls.coverage * 100) + '%';
     h.push('<section class="card"><h2>本机 HTTP 分域名统计 · 今天</h2>' +
@@ -651,17 +772,17 @@
 
     h.push('<footer>口径说明：本机统计只覆盖可被 Loon 解析的 HTTP 请求（明文 HTTP 或已 MitM 解密的 HTTPS），' +
       '不含 QUIC/UDP、TLS/TCP/IP 包头开销；并发请求同时写入时可能有少量丢失。' +
-      '订阅用量来自机场侧 subscription-userinfo，以机场结算为准。</footer>');
+      '订阅用量来自机场侧 subscription-userinfo，以机场结算为准。流量统计 v' + VERSION + '。</footer>');
     h.push('</div></body></html>');
     return h.join('');
   }
 
   /* ---------------- 角色 3.5：JSON 输出（供 Scriptable 小组件取数） ---------------- */
 
-  function buildJson(d, now) {
+  function buildJson(d, now, args) {
     var s = summarize(d, now);
     var ls = localStats(d, now);
-    var out = { ok: true, version: '1.1.0', updatedAt: now };
+    var out = { ok: true, version: VERSION, updatedAt: now };
 
     out.sub = s.configured ? {
       configured: true,
@@ -696,6 +817,8 @@
       return { host: x.host, up: x.up, down: x.down, req: x.req, total: x.total };
     });
 
+    var hl = health(d, now, args);
+    out.health = { state: hl.state, lastSeenAt: hl.lastSeenAt, reqToday: hl.reqToday };
     out.error = d.sub.lastError || null;
     return out;
   }
@@ -712,10 +835,12 @@
 
     var d = load();
     var now = Date.now();
+    var rollDayBefore = d.meta && d.meta.lastRollDay;
     roll(d, now);
     var hadToken = !!d.panelToken;
     ensurePanelToken(d);
-    if (!hadToken) save(d);
+    // 只在令牌新建或跨天清理时落盘，避免面板写入覆盖并发的响应计数。
+    if (!hadToken || rollDayBefore !== d.meta.lastRollDay) saveLocal(d);
     var q = {};
     var qi = url.indexOf('?');
     if (qi >= 0) {
@@ -745,7 +870,7 @@
         response: {
           status: 200,
           headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-          body: JSON.stringify(buildJson(d, now))
+          body: JSON.stringify(buildJson(d, now, args))
         }
       });
       return;
@@ -757,7 +882,7 @@
       } else if (q.confirm === '1') {
         d.days = {};
         roll(d, now);
-        save(d);
+        saveLocal(d);
         respond('已清空本机分域名统计。');
       } else {
         respond('', true);
@@ -776,14 +901,14 @@
           d.sub.fail++;
           d.sub.lastError = msg;
           d.sub.diag = (err && err.diag) ? err.diag : null;
-          save(d);
+          saveSub(d);
           respond('拉取失败：' + msg);
         } else {
           d.sub.ok++;
           d.sub.lastError = '';
           d.sub.diag = null;
           record(d, Date.now(), info);
-          save(d);
+          saveSub(d);
           respond('已刷新订阅用量：' + fmtBytes(info.upload + info.download) + ' / ' + (info.total ? fmtBytes(info.total) : '未提供总量'));
         }
       });

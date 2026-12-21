@@ -2,7 +2,7 @@
 
 给 Loon 补上流量统计：**机场套餐用量趋势 + 用量预警** 和 **本机 HTTP 分域名统计**。
 
-数据只存在 iPhone 本机的 Loon `$persistentStore`（键 `loon.traffic.stats.v1`），不上传任何第三方。
+数据只存在 iPhone 本机的 Loon `$persistentStore`（本机统计与订阅数据分键存储：`loon.traffic.stats.local.v2` / `loon.traffic.stats.sub.v2`，旧版单键数据会自动迁移），不上传任何第三方。
 
 ## 它解决什么问题
 
@@ -34,6 +34,8 @@ https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/Loon_Traffi
 装好后用 Safari 打开 `http://loon.traffic.stats/`。这个域名不需要真实存在，由插件的 `request` 规则拦截并渲染。
 
 备用地址：`http://example.com/loon-traffic`
+
+面板顶部有「运行自检」：显示本机统计最近一次触发时间。统计失效通常是静默的（排序被抢、开关或权限被关、域名没进 [Mitm]），自检会标红并给出排查顺序，先看这里再怀疑数据本身。
 
 ## 排序很重要
 
