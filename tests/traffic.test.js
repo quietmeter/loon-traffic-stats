@@ -211,3 +211,73 @@ test('跨天清理只在日期变化时执行，过期日期仍会被清掉', ()
   const box = responseRun({ [KEY]: JSON.stringify(store) });
   assert.ok(!(oldKey in box.store.days), '40 天前的数据应被清理');
 });
+
+test('多机场：两个订阅分别记录，名字与重置日从链接片段解析', async () => {
+  const box = run({
+    argument: {
+      sub_url: 'https://a.example.com/sub#name=主力&reset=15',
+      sub_url_2: 'https://b.example.com/sub#name=备用',
+      sub_alert: false,
+    },
+    httpClient: {
+      get: (opts, cb) => {
+        const used = opts.url.includes('a.example.com') ? 300 : 50;
+        cb(null, {
+          status: 200,
+          headers: { 'subscription-userinfo': `upload=0; download=${used}; total=1000; expire=4102444800` },
+        }, '');
+      },
+    },
+  });
+  // fetchAllSubs 是异步链，等一轮事件循环
+  await new Promise((r) => setTimeout(r, 30));
+  assert.strictEqual(box.store.sub.last.download, 300);
+  const subs = JSON.parse(box.kv[SUB_KEY]).subs;
+  assert.strictEqual(subs[0].last.download, 50, '第二个机场应存到 subs[0]');
+  assert.ok(box.done.content.includes('主力'));
+  assert.ok(box.done.content.includes('备用'));
+  assert.ok(box.done.content.includes('每月 15 号重置'));
+});
+
+test('类型统计与域名归属：视频流未知长度、微信视频号标注', () => {
+  const kv = {};
+  let box = responseRun(kv, 'https://findertt.video.qq.com/feed');
+  // responseRun 默认带 Content-Length，这里手动构造无长度的视频响应
+  box = run({
+    kv: box.kv,
+    request: { url: 'https://findertt.video.qq.com/v.mp4', method: 'GET', headers: {} },
+    response: { status: 200, headers: { 'Content-Type': 'video/mp4' } },
+  });
+  const today = Object.values(box.store.days)[0];
+  assert.strictEqual(today.types.video.req, 1);
+  assert.strictEqual(today.types.video.unknown, 1, '无 Content-Length 应计入类型未知');
+  const html = run({
+    kv: box.kv,
+    request: { url: 'http://loon.traffic.stats/', method: 'GET', headers: {} },
+    argument: { sub_url: '', sub_alert: true },
+  }).done.response.body;
+  assert.ok(html.includes('微信视频号'), '面板应标注域名归属');
+  assert.ok(html.includes('类型（今天）'));
+  assert.ok(html.includes('未知长度'));
+});
+
+test('数据导出需要令牌，且不包含面板令牌', () => {
+  const home = panel(emptyStore());
+  const token = /export=1&amp;t=([a-z0-9]+)/.exec(home.done.response.body)[1];
+  const forged = run({
+    kv: home.kv,
+    request: { url: 'http://loon.traffic.stats/?export=1', method: 'GET', headers: {} },
+    argument: { sub_url: '', sub_alert: true },
+  });
+  assert.ok(!String(forged.done.response.headers['Content-Disposition'] || '').includes('attachment'),
+    '无令牌不应导出');
+  const legit = run({
+    kv: home.kv,
+    request: { url: 'http://loon.traffic.stats/?export=1&t=' + token, method: 'GET', headers: {} },
+    argument: { sub_url: '', sub_alert: true },
+  });
+  assert.ok(legit.done.response.headers['Content-Disposition'].includes('loon-traffic-stats-'));
+  const payload = JSON.parse(legit.done.response.body);
+  assert.strictEqual(payload.version, '1.3.0');
+  assert.ok(!legit.done.response.body.includes(token), '导出内容不应包含面板令牌');
+});

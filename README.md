@@ -1,6 +1,6 @@
 # Loon 流量统计 Traffic Stats
 
-给 Loon 补上流量统计：**机场套餐用量趋势 + 用量预警** 和 **本机 HTTP 分域名统计**。
+给 Loon 补上流量统计：**机场套餐用量趋势 + 用量预警**（最多 3 个机场）和 **本机 HTTP 分域名统计**（带域名归属标注与类型拆分）。
 
 数据只存在 iPhone 本机的 Loon `$persistentStore`（本机统计与订阅数据分键存储：`loon.traffic.stats.local.v2` / `loon.traffic.stats.sub.v2`，旧版单键数据会自动迁移），不上传任何第三方。
 
@@ -36,6 +36,10 @@ https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/Loon_Traffi
 备用地址：`http://example.com/loon-traffic`
 
 面板顶部有「运行自检」：显示本机统计最近一次触发时间。统计失效通常是静默的（排序被抢、开关或权限被关、域名没进 [Mitm]），自检会标红并给出排查顺序，先看这里再怀疑数据本身。
+
+面板右上角「导出数据」可下载完整 JSON 备份（不含订阅链接与面板令牌）。
+
+**多机场与重置日**：插件参数里最多填 3 个机场订阅链接。链接后可加 `#name=主力&reset=15` 给机场命名并声明每月 15 号重置流量，面板会显示下次重置与本周期已用估算；片段部分不会发给机场服务器。
 
 ## 排序很重要
 

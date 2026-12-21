@@ -18,6 +18,7 @@ const TIMEOUT_SEC = 8;
 // 期望刷新间隔（分钟）。注意：这只是「请求」，iOS 会按每日刷新配额自行决定，
 // 通常一天 40~70 次，实际间隔多在 15~30 分钟。设得过小不会更快，反而可能被降级。
 const REFRESH_MIN = 5;
+const WIDGET_VERSION = "1.3.0"; // 与插件版本对齐，插件更新后小组件会提示跑安装器
 
 // ------------------------------------------------------------------
 
@@ -46,7 +47,9 @@ function accentColor(pct) {
 
 // 返回自检警告文案；正常、回退取数、或旧版插件没有 health 字段时返回 null，不误报。
 function healthWarn(data) {
-  if (!data || data.source !== "loon" || !data.health) return null;
+  if (!data || data.source !== "loon") return null;
+  if (data.version && data.version !== WIDGET_VERSION) return "插件已更新，跑安装器更新小组件";
+  if (!data.health) return null;
   if (data.health.state === "off") return "本机统计已关闭";
   if (data.health.state === "stale") return "统计超过 24 小时未触发";
   if (data.health.state === "never") return "统计尚未触发";

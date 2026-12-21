@@ -138,18 +138,44 @@
     <h1>Loon 流量统计 · 变更记录</h1>
     <p class="lede">给 Loon 补上机场套餐用量趋势、用量预警与本机分域名统计。数据只存本机，不上传第三方。</p>
     <div class="meta">
-      <span class="chip">当前版本 <b>v1.2.0</b></span>
-      <span class="chip">更新于 <b>2026-12-21</b></span>
-      <span class="chip">回归用例 <b>9 / 9 通过</b></span>
+      <span class="chip">当前版本 <b>v1.3.0</b></span>
+      <span class="chip">更新于 <b>2026-12-22</b></span>
+      <span class="chip">回归用例 <b>12 / 12 通过</b></span>
     </div>
   </header>
+
+  <!-- ============ v1.3.0 ============ -->
+  <section class="ver">
+    <div class="ver-head">
+      <h2>v1.3.0</h2>
+      <span class="date">2026-12-22</span>
+      <span class="badge-new">本次升级</span>
+    </div>
+    <div class="ver-body">
+      <div class="grp">
+        <div class="grp-title"><span class="tag add">新增</span></div>
+        <ul class="list">
+          <li><b>多机场订阅</b> —— 最多 3 个机场，链接后加 <code>#name=主力&amp;reset=15</code> 命名并声明每月重置日，面板显示下次重置与本周期已用。</li>
+          <li><b>域名归属标注</b> —— 常见域名标 App 名，如 <code>findertt.video.qq.com</code> → 微信视频号。</li>
+          <li><b>类型统计</b> —— 按 Content-Type 分视频/音频/图片等，单列未知长度次数。</li>
+          <li><b>近 7 天域名明细</b> —— 明细保留 2 天扩到 7 天，面板新增近 7 天 Top 15。</li>
+          <li><b>数据导出</b> —— 面板一键下载完整 JSON 备份，令牌校验，不含订阅链接。</li>
+        </ul>
+      </div>
+      <div class="grp">
+        <div class="grp-title"><span class="tag test">测试</span></div>
+        <ul class="list">
+          <li><b>12 项全部通过</b>，新插件文件经真机 Loon 校验 valid。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
 
   <!-- ============ v1.2.0 ============ -->
   <section class="ver">
     <div class="ver-head">
       <h2>v1.2.0</h2>
       <span class="date">2026-12-21</span>
-      <span class="badge-new">本次升级</span>
     </div>
     <div class="ver-body">
 
@@ -303,7 +329,7 @@
 
   <footer>
     <span>刘亦菲的老公</span>
-    <span>变更记录 v1.2.0 · 2026-12-21</span>
+    <span>变更记录 v1.3.0 · 2026-12-22</span>
   </footer>
 
 </div>

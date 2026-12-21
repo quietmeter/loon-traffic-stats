@@ -24,7 +24,7 @@ https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js
 https://github.com/quietmeter/loon-traffic-stats
 ```
 
-当前版本 `v1.2.0`（2026-12-21），脚本哈希 `111365cc…`。
+当前版本 `v1.3.0`（2026-12-22），脚本哈希 `47fb0007…`。
 
 ## 为什么要重装
 
