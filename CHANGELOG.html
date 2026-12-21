@@ -138,18 +138,67 @@
     <h1>Loon 流量统计 · 变更记录</h1>
     <p class="lede">给 Loon 补上机场套餐用量趋势、用量预警与本机分域名统计。数据只存本机，不上传第三方。</p>
     <div class="meta">
-      <span class="chip">当前版本 <b>v1.1.0</b></span>
-      <span class="chip">更新于 <b>2026-12-03</b></span>
-      <span class="chip">回归用例 <b>48 / 48 通过</b></span>
+      <span class="chip">当前版本 <b>v1.2.0</b></span>
+      <span class="chip">更新于 <b>2026-12-21</b></span>
+      <span class="chip">回归用例 <b>9 / 9 通过</b></span>
     </div>
   </header>
+
+  <!-- ============ v1.2.0 ============ -->
+  <section class="ver">
+    <div class="ver-head">
+      <h2>v1.2.0</h2>
+      <span class="date">2026-12-21</span>
+      <span class="badge-new">本次升级</span>
+    </div>
+    <div class="ver-body">
+
+      <div class="why">
+        <b>起因：</b>插件装多了以后两个问题冒头：一是每个 HTTP 响应都要把全部数据（包括最多 2000 个订阅采样点）解析并整包回写，费电还可能并发丢计数；二是统计失效是静默的——排序被去广告插件抢、开关或权限被关，都不会报错，只能事后猜。
+      </div>
+
+      <div class="grp">
+        <div class="grp-title"><span class="tag add">新增</span></div>
+        <ul class="list">
+          <li><b>运行自检</b> —— 面板新增「运行自检」区块，显示最近一次触发时间、今日请求数与插件版本。超过 24 小时未触发或从未触发时标红并给出排查顺序；开关关闭单独显示「已关闭」，与失效区分。JSON 接口同步新增 <code>health</code> 字段。</li>
+          <li><b>Scriptable 小组件自检</b> —— 小组件读取 <code>health</code>，统计超时未触发时状态点变橙并提示，旧版插件无该字段时不误报。</li>
+          <li><b>插件元信息</b> —— 补 <code>#!homepage</code> 与 <code>#!date</code>，面板与 JSON 统一输出版本号。</li>
+        </ul>
+      </div>
+
+      <div class="grp">
+        <div class="grp-title"><span class="tag add">优化</span></div>
+        <ul class="list">
+          <li><b>存储分键</b> —— 本机统计与订阅数据拆到两个键，响应热路径只读写本机统计那一份，满数据时单次写入量约减少八成；旧单键数据自动迁移并保留备份。面板与 cron 按份落盘，不再覆盖并发计数。</li>
+          <li><b>过期清理每天一次</b> —— 不再每个响应都排序扫描全部日期。</li>
+        </ul>
+      </div>
+
+      <div class="grp">
+        <div class="grp-title"><span class="tag fix">修复</span></div>
+        <ul class="list">
+          <li><b>面板写操作加令牌</b> —— 清空、拉取订阅的链接带本机随机令牌，外部网页一个 GET 无法再触发清空。</li>
+          <li><b>诊断信息不再保存订阅正文</b> —— 只记响应头名称与正文长度，旧数据里的正文片段读取时清掉。</li>
+          <li><b>套餐过期显示</b> —— 显示「已到期」，不再出现负天数或误报可撑到到期。</li>
+          <li><b>近 7 天日均</b> —— 按采样点实际跨度计算，缺采样不再低估。</li>
+        </ul>
+      </div>
+
+      <div class="grp">
+        <div class="grp-title"><span class="tag test">测试</span></div>
+        <ul class="list">
+          <li>Node 内置 test runner + mock Loon 全局变量，<b>9 项全部通过</b>，含热路径不碰订阅键、旧数据迁移、自检四种状态。</li>
+        </ul>
+      </div>
+
+    </div>
+  </section>
 
   <!-- ============ v1.1.0 ============ -->
   <section class="ver">
     <div class="ver-head">
       <h2>v1.1.0</h2>
       <span class="date">2026-12-03</span>
-      <span class="badge-new">本次升级</span>
     </div>
     <div class="ver-body">
 
@@ -254,7 +303,7 @@
 
   <footer>
     <span>刘亦菲的老公</span>
-    <span>变更记录 v1.1.0 · 2026-12-03</span>
+    <span>变更记录 v1.2.0 · 2026-12-21</span>
   </footer>
 
 </div>

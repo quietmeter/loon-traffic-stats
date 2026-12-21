@@ -76,7 +76,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Loon 流量统计<span class="badge">v1.0.0</span></h1>
+    <h1>Loon 流量统计<span class="badge">v1.2.0</span></h1>
     <p class="lede">给 Loon 补上流量统计：机场套餐用量趋势 + 用量预警 + 本机分域名统计。数据只存在你手机的 Loon 本地存储里。</p>
   </header>
 
@@ -106,8 +106,8 @@
   <div class="card">
     <h2><span class="n">3</span>手动安装</h2>
     <p class="hint">如果上面两步都走不通，在 Loon 的配置里直接粘贴这段：</p>
-<pre>[Remote Script]
-http://loon.traffic.stats/ = script-path=<span id="inline-url">loading…</span>, requires-body=false, max-size=-1, timeout=5</pre>
+<pre>[Plugin]
+<span id="inline-url">loading…</span>, enabled=true</pre>
   </div>
 
   <div class="card">
@@ -116,7 +116,7 @@ http://loon.traffic.stats/ = script-path=<span id="inline-url">loading…</span>
       <li>Loon <strong>同一个响应只执行第一条命中的 Response Script</strong>。请把本插件排在去广告 / 改写类插件<strong>之后</strong>，否则会抢掉它们的脚本。</li>
       <li>「本机分域名统计」只对<strong>明文 HTTP</strong> 和 <strong>[Mitm] 里列出的域名</strong>生效，HTTPS 需要先在 Loon 里装好并信任证书。</li>
       <li>不建议在 <code>[Mitm]</code> 里填 <code>*</code>：全量解密会让启用证书固定的 App 断网，也明显更耗电。</li>
-      <li>面板地址是 <code>http://loon.traffic.stats/</code>，用 Safari 打开即可（这个域名不需要真实存在，由插件拦截）。</li>
+      <li>面板地址是 <code>http://loon.traffic.stats/</code>，用 Safari 打开即可（这个域名不需要真实存在，由插件拦截）。面板顶部「运行自检」会告诉你统计脚本最近有没有触发，失效先看那里。</li>
     </ol>
   </div>
 
@@ -137,7 +137,7 @@ http://loon.traffic.stats/ = script-path=<span id="inline-url">loading…</span>
   document.getElementById('script-url').textContent = scriptUrl;
   document.getElementById('mirror-url').textContent = mirrorUrl;
   document.getElementById('plugin-url').textContent = pluginUrl;
-  document.getElementById('inline-url').textContent = scriptUrl;
+  document.getElementById('inline-url').textContent = pluginUrl;
 
   document.querySelectorAll('button[data-copy]').forEach(function (btn) {
     btn.addEventListener('click', function () {

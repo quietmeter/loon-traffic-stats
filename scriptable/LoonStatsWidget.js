@@ -8,6 +8,8 @@
 //   → 需要 Loon 正在运行（VPN 已连接）
 //   → 若下方 SUB_URL 填了订阅链接，Loon 未运行时会自动回退，
 //     此时只能显示机场套餐，本机统计显示为「—」
+//   → 插件 v1.2.0 起 JSON 带 health 自检字段：本机统计超时未触发时
+//     状态点变橙并提示，点小组件进面板看排查顺序
 // ------------------------------------------------------------------
 
 const LOON_API = "http://loon.traffic.stats/?format=json";
@@ -40,6 +42,19 @@ function accentColor(pct) {
   if (pct >= 0.95) return Color.dynamic(new Color("#dc2626"), new Color("#ff6961"));
   if (pct >= 0.8) return Color.dynamic(new Color("#f59e0b"), new Color("#ffd60a"));
   return Color.dynamic(new Color("#2563eb"), new Color("#0a84ff"));
+}
+
+// 返回自检警告文案；正常、回退取数、或旧版插件没有 health 字段时返回 null，不误报。
+function healthWarn(data) {
+  if (!data || data.source !== "loon" || !data.health) return null;
+  if (data.health.state === "off") return "本机统计已关闭";
+  if (data.health.state === "stale") return "统计超过 24 小时未触发";
+  if (data.health.state === "never") return "统计尚未触发";
+  return null;
+}
+
+function warnColor() {
+  return Color.dynamic(new Color("#c2410c"), new Color("#ff9f0a"));
 }
 
 function ink() { return Color.dynamic(new Color("#16181d"), new Color("#f2f2f7")); }
@@ -130,9 +145,12 @@ function makeWidget(data) {
   head.centerAlignContent();
   const dot = head.addText("●");
   dot.font = Font.systemFont(9);
-  dot.textColor = data.source === "loon"
-    ? Color.dynamic(new Color("#128a4b"), new Color("#30d158"))
-    : Color.dynamic(new Color("#9ca3af"), new Color("#8e8e93"));
+  const warn = healthWarn(data);
+  dot.textColor = warn
+    ? warnColor()
+    : data.source === "loon"
+      ? Color.dynamic(new Color("#128a4b"), new Color("#30d158"))
+      : Color.dynamic(new Color("#9ca3af"), new Color("#8e8e93"));
   head.addSpacer(5);
   const title = head.addText("流量统计");
   title.font = Font.semiboldSystemFont(12);
@@ -149,6 +167,12 @@ function makeWidget(data) {
     const tip = w.addText(data.source === "loon" ? "未配置订阅" : "取数失败");
     tip.font = Font.mediumSystemFont(13);
     tip.textColor = sub();
+    if (warn) {
+      w.addSpacer(4);
+      const wt = w.addText(warn);
+      wt.font = Font.systemFont(10);
+      wt.textColor = warnColor();
+    }
     w.addSpacer();
     return w;
   }
@@ -171,9 +195,9 @@ function makeWidget(data) {
 
     w.addSpacer(2);
     const loc = data.local;
-    const todayLine = w.addText(loc ? "今日 " + fmtBytes(loc.down) : "Loon 未运行");
+    const todayLine = w.addText(warn || (loc ? "今日 " + fmtBytes(loc.down) : "Loon 未运行"));
     todayLine.font = Font.systemFont(10);
-    todayLine.textColor = sub();
+    todayLine.textColor = warn ? warnColor() : sub();
 
     w.addSpacer();
     return w;
@@ -253,6 +277,11 @@ function makeWidget(data) {
       vt.textColor = ink();
       right.addSpacer(3);
     });
+    if (warn) {
+      const wt = right.addText(warn);
+      wt.font = Font.systemFont(9);
+      wt.textColor = warnColor();
+    }
   } else {
     const n1 = right.addText("Loon 未运行");
     n1.font = Font.systemFont(10);

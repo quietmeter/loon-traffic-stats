@@ -24,7 +24,7 @@ https://raw.githubusercontent.com/quietmeter/loon-traffic-stats/main/traffic.js
 https://github.com/quietmeter/loon-traffic-stats
 ```
 
-当前版本 `v1.1.0`，脚本哈希 `e90c6256…`。
+当前版本 `v1.2.0`（2026-12-21），脚本哈希 `111365cc…`。
 
 ## 为什么要重装
 
@@ -78,6 +78,8 @@ http://loon.traffic.stats/
 
 **能出面板** = 脚本拉取成功 + 语法解析通过 + 规则命中了，三件事一次全通。
 
+再看面板顶部的「运行自检」：打开几个 App 后刷新，「最近触发」应为刚刚、「本机统计」应为正常。若标红，按自检给出的顺序排查（排序、开关、持久化存储权限、[Mitm] 域名）。
+
 ---
 
 ## 装完该看到什么
@@ -119,7 +121,7 @@ DOMAIN,raw.githubusercontent.com,<你的代理策略组>
 
 **插件装了但没反应**
 
-按顺序检查：① 插件开关开了吗 ② Profile 页的 Script 开关开了吗 ③ 有没有旧插件还在抢位置。
+先看面板「运行自检」标的是哪种异常，再按顺序检查：① 插件开关开了吗 ② Profile 页的 Script 开关开了吗 ③ 有没有旧插件还在抢位置 ④ 插件权限里「持久化存储」开了吗。
 
 **本机统计一直是 0**
 
@@ -136,6 +138,6 @@ DOMAIN,raw.githubusercontent.com,<你的代理策略组>
 
 不会。
 
-插件数据存在 iPhone 本机的 Loon 存储里（键 `loon.traffic.stats.v1`），与插件地址无关。重装不会清除历史统计。
+插件数据存在 iPhone 本机的 Loon 存储里（本机统计 `loon.traffic.stats.local.v2`、订阅数据 `loon.traffic.stats.sub.v2`；v1.2.0 之前的单键 `loon.traffic.stats.v1` 会在首次运行时自动迁移并保留作备份），与插件地址无关。重装不会清除历史统计。
 
 如果确实想清空：面板右上角「清空本机统计」→ 确认。该操作只清本机分域名统计，订阅趋势与预警记录保留。
